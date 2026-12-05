@@ -688,6 +688,18 @@ def test_8bit_with_16bit_depth(byteorder):
     assert np.allclose(img16_read, img16)
 
 
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_png_integer_mode_16bit(byteorder):
+    image = np.array([[1, 255, 256, 4096, 65535]], dtype=f"{byteorder}u2")
+    image_bytes = iio.imwrite(
+        "<bytes>", image, extension=".png", plugin="pillow", mode="I"
+    )
+    actual = iio.imread(image_bytes, plugin="pillow")
+
+    assert actual.dtype == np.uint16
+    np.testing.assert_array_equal(actual, image)
+
+
 def test_deprecated_kwargs(test_images):
     with pytest.raises(TypeError):
         iio.imread(test_images / "chelsea.png", plugin="pillow", as_gray=True)
