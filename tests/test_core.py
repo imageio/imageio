@@ -1062,8 +1062,8 @@ def test_format_hint_malformatted():
 @deprecated_test
 def test_format_hint(tmp_path):
     image = np.arange(12, dtype=np.uint8).reshape(3, 4)
-    png = tmp_path / "test.png"
-    iio.v3.imwrite(png, image, plugin="pillow")
+    png = tmp_path / "png-with-no-extension"
+    iio.v3.imwrite(png, image, plugin="pillow", extension=".png")
 
     im_new = iio.v3.imread(png, format_hint=".png")
 
