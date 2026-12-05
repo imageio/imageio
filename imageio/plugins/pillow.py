@@ -529,8 +529,10 @@ class PillowPlugin(PluginV3):
 
         Notes
         -----
-        Use ``imageio.v3.immeta(uri, plugin="pillow", exclude_applied=False)``
-        and look up the `Orientation` key to obtain the original EXIF code.
+        Use ``imageio.v3.improps(uri, plugin="pillow").orientation`` for the
+        standardized EXIF orientation code. To get the original raw tag, use
+        ``imageio.v3.immeta(uri, plugin="pillow", exclude_applied=False)`` and
+        look up the `Orientation` key.
         This key is present only when the image contains an EXIF orientation
         tag. Pillow reads retain the stored orientation by default. Set
         ``rotate=True`` in ``imageio.v3.imread`` to apply the tag while reading.
@@ -626,9 +628,16 @@ class PillowPlugin(PluginV3):
         if len(pil_shape) > 2:
             shape = (*shape, *pil_shape[2:])
 
+        orientation = None
+        if n_frames in (None, 1):
+            exif_orientation = self._image.getexif().get(274)
+            if isinstance(exif_orientation, int) and 1 <= exif_orientation <= 8:
+                orientation = exif_orientation
+
         return ImageProperties(
             shape=shape,
             dtype=dummy.dtype,
             n_images=n_frames,
             is_batch=index is Ellipsis,
+            orientation=orientation,
         )
