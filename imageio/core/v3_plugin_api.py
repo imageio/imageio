@@ -25,13 +25,19 @@ class ImageProperties:
     is_batch : bool
         If True, the first dimension of the ndimage represents a batch dimension
         along which several images are stacked.
-    spacing : Tuple
-        A tuple describing the spacing between pixels along each axis of the
-        ndimage. If the spacing is uniform along an axis the value corresponding
-        to that axis is a single float. If the spacing is non-uniform, the value
-        corresponding to that axis is a tuple in which the i-th element
-        indicates the spacing between the i-th and (i+1)-th pixel along that
-        axis.
+    spacing : tuple[float | tuple[float, ...], ...] or None
+        Pixel spacing information, when provided by the plugin. Uniform
+        spacing can be represented by a single float for an axis. For
+        non-uniform spacing, an axis can use a tuple whose i-th value is the
+        distance from the i-th pixel to the next. The units and conventions
+        depend on the format and plugin. For example, the tifffile plugin
+        exposes the TIFF resolution values (pixels per resolution unit) in
+        X, Y order. Use :func:`imageio.v3.immeta` with a series index to inspect
+        the TIFF metadata for the resolution unit when it is available.
+
+    See Also
+    --------
+    imageio.v3.improps : Read standardized metadata from an image.
 
     """
 
