@@ -33,6 +33,9 @@ def test_global_animation_metadata_is_independent_of_previous_reads(format_name)
         assert reader.metadata() == initial
         assert reader._image.tell() == 1
         assert reader.metadata(index=1)["duration"] == 300
+        assert reader.read(index=...).shape[0] == 2
+        assert reader.metadata(index=..., exclude_applied=False)["duration"] == 100
+        assert reader._image.tell() == 1
 
 
 @pytest.mark.parametrize(
