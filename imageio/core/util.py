@@ -509,7 +509,7 @@ def get_platform():
 
     Get a string that specifies the platform more specific than
     sys.platform does. The result can be: linux32, linux64, win32,
-    win64, osx32, osx64. Other platforms may be added in the future.
+    win64, osx32, osx64, freebsd32, or freebsd64. Unknown platforms return None.
     """
     # Get platform
     if sys.platform.startswith("linux"):

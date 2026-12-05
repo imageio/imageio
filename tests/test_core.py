@@ -465,13 +465,22 @@ def test_util_dict():
     raises(AttributeError, D.__getattribute__, "notinD")
 
 
-def test_util_get_platform():
-    # Test get_platform
-    platforms = (
-        "win32", "win64", "linux32", "linux64", "osx32", "osx64",
-        "freebsd32", "freebsd64",
-    )
-    assert core.get_platform() in platforms
+@pytest.mark.parametrize(
+    "name, prefix",
+    [
+        ("win32", "win"),
+        ("linux", "linux"),
+        ("darwin", "osx"),
+        ("freebsd14", "freebsd"),
+        ("unknown", None),
+    ],
+)
+def test_util_get_platform(monkeypatch, name, prefix):
+    import struct
+
+    monkeypatch.setattr(sys, "platform", name)
+    expected = None if prefix is None else f"{prefix}{struct.calcsize('P') * 8}"
+    assert core.get_platform() == expected
 
 
 def test_util_asarray():

@@ -491,7 +491,7 @@ class Freeimage(object):
         # Add names of libraries that we provide (that file may not exist)
         res_dirs = resource_dirs()
         plat = get_platform()
-        if plat:  # Can be None on e.g. FreeBSD
+        if plat in FNAME_PER_PLATFORM:
             fname = FNAME_PER_PLATFORM[plat]
             for dir in res_dirs:
                 exact_lib_names.insert(0, os.path.join(dir, "freeimage", fname))
