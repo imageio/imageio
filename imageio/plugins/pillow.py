@@ -519,15 +519,21 @@ class PillowPlugin(PluginV3):
             first image of the file (index=0) unless the image is a GIF or APNG,
             in which case global metadata is read (index=...).
         exclude_applied : bool
-            If True, exclude metadata fields that are applied to the image while
-            reading. For example, if the binary data contains a rotation flag,
-            the image is rotated by default and the rotation flag is excluded
-            from the metadata to avoid confusion.
+            If True, omit the palette and the EXIF `Orientation` field.
+            This option is independent of the `rotate` option on reads.
 
         Returns
         -------
         metadata : dict
             A dictionary of format-specific metadata.
+
+        Notes
+        -----
+        Use ``imageio.v3.immeta(uri, plugin="pillow", exclude_applied=False)``
+        and look up the `Orientation` key to obtain the original EXIF code.
+        This key is present only when the image contains an EXIF orientation
+        tag. Pillow reads retain the stored orientation by default. Set
+        ``rotate=True`` in ``imageio.v3.imread`` to apply the tag while reading.
 
         """
 
