@@ -386,6 +386,20 @@ def test_request_seekable_file_object_readline():
     assert f2.tell() == 0
 
 
+def test_request_seekable_file_object_short_reads():
+    class ShortReader(BytesIO):
+        def read(self, size=-1):
+            return super().read(min(size, 2) if size >= 0 else size)
+
+    data = b"first\nsecond\nlast"
+    reader = imageio.core.request.SeekableFileObject(ShortReader(data))
+    assert reader.read(4) == b"firs"
+    assert reader.seek(7) == 7
+    assert reader.readline(8) == b"econd\n"
+    assert reader.read() == b"last"
+    assert reader.read(1) == b""
+
+
 def test_request_file_no_seek():
     class File:
         def read(self, n):
