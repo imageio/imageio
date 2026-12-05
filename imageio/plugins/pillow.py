@@ -445,7 +445,15 @@ class PillowPlugin(PluginV3):
         output_format = format or Image.registered_extensions()[extension]
 
         for frame in ndimage:
-            if mode == "I" and output_format == "PNG":
+            if (
+                mode is None
+                and output_format == "PNG"
+                and frame.ndim == 2
+                and frame.dtype == np.dtype(">u2")
+            ):
+                # Older Pillow versions can only write 16-bit PNG from I;16.
+                pil_frame = Image.fromarray(frame.astype("<u2"))
+            elif mode == "I" and output_format == "PNG":
                 # fromarray stores the samples as mode "I". PNG cannot store
                 # that, so narrow to 16-bit using the array's endianness.
                 byteorder = frame.dtype.byteorder
