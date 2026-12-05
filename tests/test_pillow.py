@@ -15,6 +15,26 @@ from PIL import Image, ImageSequence, ImageOps, __version__  # type: ignore
 PILLOW_VERSION = tuple(int(x) for x in __version__.split("."))
 
 
+@pytest.mark.parametrize("format_name", ["GIF", "PNG"])
+def test_global_animation_metadata_is_independent_of_previous_reads(format_name):
+    buf = io.BytesIO()
+    Image.new("RGB", (3, 2), "red").save(
+        buf,
+        format=format_name,
+        save_all=True,
+        append_images=[Image.new("RGB", (3, 2), "blue")],
+        duration=[100, 300],
+        loop=2,
+    )
+    with iio.imopen(buf.getvalue(), "r", plugin="pillow") as reader:
+        initial = reader.metadata(index=...)
+        reader.read(index=1)
+        assert reader.metadata(index=...) == initial
+        assert reader.metadata() == initial
+        assert reader._image.tell() == 1
+        assert reader.metadata(index=1)["duration"] == 300
+
+
 @pytest.mark.parametrize(
     "im_npy,im_out,im_comp",
     [

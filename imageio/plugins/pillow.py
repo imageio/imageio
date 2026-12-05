@@ -539,7 +539,16 @@ class PillowPlugin(PluginV3):
             else:
                 index = 0
 
-        if isinstance(index, int) and self._image.tell() != index:
+        current_index = self._image.tell()
+        if index is Ellipsis and current_index != 0:
+            # Pillow updates its info dictionary when seeking between frames.
+            self._image.seek(0)
+            try:
+                return self.metadata(index=0, exclude_applied=exclude_applied)
+            finally:
+                self._image.seek(current_index)
+
+        if isinstance(index, int) and current_index != index:
             self._image.seek(index)
 
         metadata = self._image.info.copy()
