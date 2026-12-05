@@ -2,6 +2,7 @@
 
 import io
 import os
+import struct
 from pathlib import Path
 
 import imageio.v3 as iio
@@ -11,8 +12,23 @@ from imageio.core.request import InitializationError, Request, SeekableFileObjec
 from imageio.core.v3_plugin_api import PluginV3
 from imageio.plugins.pillow import PillowPlugin
 from PIL import Image, ImageSequence, ImageOps, __version__  # type: ignore
+from PIL.PngImagePlugin import PngInfo
 
 PILLOW_VERSION = tuple(int(x) for x in __version__.split("."))
+
+
+@pytest.mark.parametrize("gamma", [1.0, 0.5, 2.0, 0.00001])
+def test_gamma_preserves_sixteen_bit_png(gamma):
+    pixels = np.array([[0, 1, 1024, 32768, 65535]], dtype=np.uint16)
+    buf = io.BytesIO()
+    metadata = PngInfo()
+    metadata.add(b"gAMA", struct.pack(">I", round(gamma * 100000)))
+    Image.fromarray(pixels).save(buf, format="PNG", pnginfo=metadata)
+
+    result = iio.imread(buf.getvalue(), plugin="pillow", apply_gamma=True)
+    assert result.dtype.kind == "u" and result.dtype.itemsize == 2
+    expected = np.rint((pixels / 65535) ** gamma * 65535)
+    np.testing.assert_array_equal(result, expected)
 
 
 @pytest.mark.parametrize(

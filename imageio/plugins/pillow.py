@@ -342,10 +342,13 @@ class PillowPlugin(PluginV3):
 
         if apply_gamma and "gamma" in meta:
             gamma = float(meta["gamma"])
-            scale = float(65536 if image.dtype == np.uint16 else 255)
-            gain = 1.0
-            image = ((image / scale) ** gamma) * scale * gain + 0.4999
-            image = np.round(image).astype(np.uint8)
+            if image.dtype.kind == "u" and image.dtype.itemsize == 2:
+                scale = np.iinfo(image.dtype).max
+                adjusted = (image / scale) ** gamma * scale
+                image = np.rint(np.clip(adjusted, 0, scale)).astype(image.dtype)
+            else:
+                image = ((image / 255.0) ** gamma) * 255.0 + 0.4999
+                image = np.round(image).astype(np.uint8)
 
         if writeable_output and not image.flags["WRITEABLE"]:
             image = np.array(image)
