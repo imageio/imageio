@@ -16,6 +16,23 @@ PILLOW_VERSION = tuple(int(x) for x in __version__.split("."))
 
 
 @pytest.mark.parametrize(
+    "array, format_name",
+    [
+        (np.array([[0, 40000]], dtype=np.uint16), "PNG"),
+        (np.array([[-100, 100]], dtype=np.int32), "TIFF"),
+        (np.zeros((1, 2, 3), dtype=np.uint8), "PNG"),
+    ],
+)
+def test_properties_match_default_read_dtype(array, format_name):
+    buf = io.BytesIO()
+    Image.fromarray(array).save(buf, format=format_name)
+    raw = buf.getvalue()
+    assert iio.improps(raw, plugin="pillow").dtype == iio.imread(
+        raw, plugin="pillow"
+    ).dtype
+
+
+@pytest.mark.parametrize(
     "im_npy,im_out,im_comp",
     [
         ("chelsea.npy", "iio.png", "pil.png"),
