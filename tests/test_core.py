@@ -467,7 +467,10 @@ def test_util_dict():
 
 def test_util_get_platform():
     # Test get_platform
-    platforms = "win32", "win64", "linux32", "linux64", "osx32", "osx64"
+    platforms = (
+        "win32", "win64", "linux32", "linux64", "osx32", "osx64",
+        "freebsd32", "freebsd64",
+    )
     assert core.get_platform() in platforms
 
 
