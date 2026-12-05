@@ -17,6 +17,7 @@ from PIL.PngImagePlugin import PngInfo
 PILLOW_VERSION = tuple(int(x) for x in __version__.split("."))
 
 
+@pytest.mark.skipif(PILLOW_VERSION[0] < 10, reason="Legacy Pillow decodes PNG as int32")
 @pytest.mark.parametrize("gamma", [1.0, 0.5, 2.0, 0.00001])
 def test_gamma_preserves_sixteen_bit_png(gamma):
     pixels = np.array([[0, 1, 1024, 32768, 65535]], dtype=np.uint16)
