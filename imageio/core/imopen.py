@@ -69,6 +69,14 @@ def imopen(
         Additional keyword arguments will be passed to the plugin upon
         construction.
 
+    Returns
+    -------
+    plugin : object
+        An instance of the selected plugin exposing the
+        :class:`v3 plugin API <imageio.core.v3_plugin_api.PluginV3>`.
+        When ``plugin`` is omitted, ImageIO selects a compatible plugin
+        based on the resource format and available plugins.
+
     Notes
     -----
     Registered plugins are controlled via the ``known_plugins`` dict in
