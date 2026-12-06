@@ -13,6 +13,9 @@ Backend: `Insight Toolkit <https://itk.org/>`_
 The ItkFormat uses the ITK or SimpleITK library to support a range of
 ITK-related formats. It also supports a few common formats (e.g. PNG and JPEG).
 
+Use :func:`imageio.v3.immeta` to read format-specific metadata. Metadata
+entries with types that are unavailable in ITK's Python bindings are skipped.
+
 Parameters
 ----------
 None
@@ -135,8 +138,24 @@ class ItkFormat(Format):
             return _itk.GetArrayFromImage(self._img), {}
 
         def _get_meta_data(self, index):
-            error_msg = "The itk plugin does not support meta data, currently."
-            raise RuntimeError(error_msg)
+            if index not in (None, Ellipsis, 0):
+                raise IndexError("Index out of range while reading from itk file")
+
+            if hasattr(self._img, "GetMetaDataKeys"):
+                return {
+                    key: self._img.GetMetaData(key)
+                    for key in self._img.GetMetaDataKeys()
+                }
+
+            dictionary = self._img.GetMetaDataDictionary()
+            metadata = {}
+            for key in dictionary.GetKeys():
+                try:
+                    metadata[key] = dictionary[key]
+                except RuntimeError:
+                    # Some ITK metadata types have no Python bindings.
+                    continue
+            return metadata
 
     # -- writer
     class Writer(Format.Writer):
