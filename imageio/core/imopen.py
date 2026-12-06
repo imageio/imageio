@@ -71,11 +71,11 @@ def imopen(
 
     Returns
     -------
-    plugin : object
-        An instance of the selected plugin exposing the
-        :class:`v3 plugin API <imageio.core.v3_plugin_api.PluginV3>`.
-        When ``plugin`` is omitted, ImageIO selects a compatible plugin
-        based on the resource format and available plugins.
+    plugin : :class:`~imageio.core.v3_plugin_api.PluginV3`
+        An instance of the selected plugin implementing the v3 plugin API.
+        For example, ``plugin="pillow"`` returns a ``PillowPlugin`` instance.
+        If ``plugin`` is ``None``, ImageIO selects a compatible plugin based
+        on the resource format and the installed plugins.
 
     Notes
     -----
