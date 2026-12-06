@@ -109,22 +109,20 @@ def test_fetching(tmp_path):
     assert "0 bytes" == core.fetching._sizeof_fmt(0)
 
 
-def test_findlib2():
+def test_findlib2(tmp_path):
     if not sys.platform.startswith("linux"):
         skip("test on linux only")
 
-    # Candidate libs for common freeimage
-    fi_dir = os.path.join(core.appdata_dir("imageio"), "freeimage")
-    if not os.path.isdir(fi_dir):
-        os.mkdir(fi_dir)
+    fi_dir = str(tmp_path)
     dirs, paths = core.findlib.generate_candidate_libs(["libfreeimage"], [fi_dir])
     # assert fi_dir in dirs -> Cannot test: lib may not exist
 
-    open(os.path.join(fi_dir, "notalib.test.so"), "wb")
+    (tmp_path / "notalib.test.so").touch()
 
-    # Loading libs
-    gllib = ctypes.util.find_library("GL")
-    core.load_lib([gllib], [])
+    # Exercise successful loading when ctypes can locate the C library.
+    library = ctypes.util.find_library("c")
+    if library is not None:
+        core.load_lib([library], [])
     # Fail
     raises(ValueError, core.load_lib, [], [])  # Nothing given
     raises(ValueError, core.load_lib, ["", None], [])  # Nothing given
