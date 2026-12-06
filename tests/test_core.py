@@ -1054,26 +1054,31 @@ def test_writing_foreign_extension(test_images, tmp_path):
 
 
 @deprecated_test
-def test_format_hint_malformatted(test_images):
+def test_format_hint_malformatted():
     with pytest.raises(ValueError):
-        iio.core.Request(test_images / "chelsea.png", "r", format_hint="PNG")
+        iio.core.Request(b"image data", "r", format_hint="PNG")
 
 
 @deprecated_test
-def test_format_hint(test_images):
-    im_new = iio.v3.imread(test_images / "chelsea.png", format_hint=".png")
+def test_format_hint(tmp_path):
+    image = np.arange(12, dtype=np.uint8).reshape(3, 4)
+    png = tmp_path / "png-with-no-extension"
+    iio.v3.imwrite(png, image, plugin="pillow", extension=".png")
 
-    with iio.v3.imopen(
-        test_images / "chelsea.png", "r", format_hint=".png", legacy_mode=True
-    ) as file:
+    im_new = iio.v3.imread(png, format_hint=".png")
+
+    with iio.v3.imopen(png, "r", format_hint=".png", legacy_mode=True) as file:
         im_old = file.read()
 
-    assert np.allclose(im_new, im_old)
+    np.testing.assert_array_equal(im_new, image)
+    np.testing.assert_array_equal(im_old, image)
 
-    req = iio.core.Request(test_images / "bricks.jpg", "r", format_hint=".jpg")
-    filename = req.get_local_filename()
-
-    assert Path(filename).suffix == ".jpg"
+    jpeg = iio.v3.imwrite("<bytes>", image, extension=".jpg", plugin="pillow")
+    req = iio.core.Request(jpeg, "r", format_hint=".jpg")
+    try:
+        assert Path(req.get_local_filename()).suffix == ".jpg"
+    finally:
+        req.finish()
 
 
 def test_standard_images():
