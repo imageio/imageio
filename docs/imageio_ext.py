@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from sphinx.util.template import SphinxRenderer
+
 import imageio
 
 
@@ -10,11 +12,15 @@ def setup(app):
 
 
 def rstjinja(app, docname, source):
+    templates = getattr(app.builder, "templates", None)
+    if templates is None:
+        templates = SphinxRenderer()
+
     if docname == "formats/index":
         from imageio.config import known_plugins, extension_list
 
         src = source[0]
-        rendered = app.builder.templates.render_string(
+        rendered = templates.render_string(
             src, {"formats": extension_list, "plugins": known_plugins}
         )
         source[0] = rendered
@@ -23,7 +29,7 @@ def rstjinja(app, docname, source):
         from imageio.config import known_plugins, video_extensions
 
         src = source[0]
-        rendered = app.builder.templates.render_string(
+        rendered = templates.render_string(
             src, {"formats": video_extensions, "plugins": known_plugins}
         )
         source[0] = rendered
@@ -32,7 +38,7 @@ def rstjinja(app, docname, source):
         from imageio.core.request import EXAMPLE_IMAGES
 
         src = source[0]
-        rendered = app.builder.templates.render_string(
+        rendered = templates.render_string(
             src,
             {
                 "images": EXAMPLE_IMAGES,
@@ -51,7 +57,7 @@ def rstjinja(app, docname, source):
         example_plugin = [line.rstrip() for line in example_plugin.splitlines()]
 
         src = source[0]
-        rendered = app.builder.templates.render_string(
+        rendered = templates.render_string(
             src, {"example_plugin": example_plugin}
         )
         source[0] = rendered

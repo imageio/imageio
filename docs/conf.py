@@ -13,9 +13,14 @@
 
 import importlib
 import inspect
-import os
 import sys
 from pathlib import Path
+
+# Load the package and local Sphinx extensions from this checkout, even when
+# the package has not been installed or Sphinx is run from another directory.
+docs_dir = Path(__file__).resolve().parent
+sys.path.insert(0, str(docs_dir))
+sys.path.insert(0, str(docs_dir.parent))
 
 import imageio
 
@@ -32,11 +37,6 @@ import imageio.plugins.pillow_legacy
 import imageio.plugins.simpleitk
 import imageio.plugins.spe
 import imageio.plugins.swf
-
-# If extensions (or modules to document with autodoc) are in another directory,
-# add these directories to sys.path here. If the directory is relative to the
-# documentation root, use os.path.abspath to make it absolute, like shown here.
-sys.path.insert(0, os.path.abspath("."))
 
 # -- General configuration -----------------------------------------------------
 
