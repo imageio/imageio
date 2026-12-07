@@ -788,3 +788,24 @@ def test_pillow_readline_on_seekable_stream():
     img = iio.imread(SeekableFileObject(io.BytesIO(xpm)), plugin="pillow")
     assert img.shape == (1, 1, 3)
     assert np.array_equal(img[0, 0], [255, 0, 0])
+
+
+@pytest.mark.parametrize("format", ["JPEG", "PNG"])
+@pytest.mark.parametrize("orientation", [6, 0, None])
+def test_orientation_property(format, orientation):
+    image = Image.fromarray(np.arange(15, dtype=np.uint8).reshape(3, 5))
+    exif = Image.Exif()
+    if orientation is not None:
+        exif[274] = orientation
+    buf = io.BytesIO()
+    image.save(buf, format=format, exif=exif)
+    content = buf.getvalue()
+
+    props = iio.improps(content, plugin="pillow")
+    assert props.orientation == (6 if orientation == 6 else None)
+    assert props.shape == (3, 5)
+
+    raw = iio.imread(content, plugin="pillow")
+    rotated = iio.imread(content, plugin="pillow", rotate=True)
+    expected = np.rot90(raw, k=3) if orientation == 6 else raw
+    np.testing.assert_array_equal(rotated, expected)

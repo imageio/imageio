@@ -32,6 +32,10 @@ class ImageProperties:
         corresponding to that axis is a tuple in which the i-th element
         indicates the spacing between the i-th and (i+1)-th pixel along that
         axis.
+    orientation : int or None
+        Original EXIF orientation code (1 to 8), or None when it is absent,
+        invalid, unsupported by the plugin, or describes no single image in
+        a batch. The code describes how to orient the stored pixels.
 
     """
 
@@ -40,6 +44,7 @@ class ImageProperties:
     n_images: Optional[int] = None
     is_batch: bool = False
     spacing: Optional[tuple] = None
+    orientation: Optional[int] = None
 
 
 class PluginV3:
