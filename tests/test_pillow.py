@@ -16,6 +16,32 @@ PILLOW_VERSION = tuple(int(x) for x in __version__.split("."))
 
 
 @pytest.mark.parametrize(
+    "array, format_name",
+    [
+        (np.array([[0, 40000]], dtype=np.uint16), "PNG"),
+        (np.array([[-100, 100]], dtype=np.int32), "TIFF"),
+        (np.zeros((1, 2, 3), dtype=np.uint8), "PNG"),
+    ],
+)
+def test_properties_match_default_read_dtype(array, format_name):
+    buf = io.BytesIO()
+    Image.fromarray(array).save(buf, format=format_name)
+    raw = buf.getvalue()
+    with iio.imopen(raw, "r", plugin="pillow") as reader:
+        source_mode = reader._image.mode
+        props = reader.properties()
+        assert reader._image.mode == source_mode
+    if format_name == "PNG" and array.dtype == np.uint16 and PILLOW_VERSION[0] < 10:
+        with pytest.warns(UserWarning, match="Loading 16-bit"):
+            actual = iio.imread(raw, plugin="pillow")
+    else:
+        actual = iio.imread(raw, plugin="pillow")
+    assert props.dtype == actual.dtype
+    if format_name == "PNG" and array.dtype == np.uint16:
+        assert iio.imread(raw, plugin="pillow", mode="I").dtype == np.int32
+
+
+@pytest.mark.parametrize(
     "im_npy,im_out,im_comp",
     [
         ("chelsea.npy", "iio.png", "pil.png"),
