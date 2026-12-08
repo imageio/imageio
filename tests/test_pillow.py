@@ -675,15 +675,29 @@ def test_write_format_warning(test_images):
     assert bytes_image == old_bytes
 
 
-def test_8bit_with_16bit_depth():
-    rng = np.random.default_rng()
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_8bit_with_16bit_depth(byteorder):
+    rng = np.random.default_rng(0)
 
     img16 = rng.integers(2**0, 2**8, (128, 128), dtype=np.uint16)
+    img16 = img16.astype(f"{byteorder}u2")
     img16_bytes = iio.imwrite("<bytes>", img16, extension=".png", plugin="pillow")
     img16_read = iio.imread(img16_bytes)
 
     assert img16_read.dtype != np.uint8
     assert np.allclose(img16_read, img16)
+
+
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_png_integer_mode_16bit(byteorder):
+    image = np.array([[1, 255, 256, 4096, 65535]], dtype=f"{byteorder}u2")
+    image_bytes = iio.imwrite(
+        "<bytes>", image, extension=".png", plugin="pillow", mode="I"
+    )
+    actual = iio.imread(image_bytes, plugin="pillow")
+
+    assert actual.dtype == np.uint16
+    np.testing.assert_array_equal(actual, image)
 
 
 def test_deprecated_kwargs(test_images):
