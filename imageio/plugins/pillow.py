@@ -37,7 +37,7 @@ import numpy as np
 from PIL import ExifTags, GifImagePlugin, Image, ImageSequence, UnidentifiedImageError
 from PIL import __version__ as pil_version  # type: ignore
 
-from ..core.request import URI_BYTES, InitializationError, IOMode, Request
+from ..core.request import URI_BYTES, URI_FILE, InitializationError, IOMode, Request
 from ..core.v3_plugin_api import ImageProperties, PluginV3
 from ..typing import ArrayLike
 
@@ -144,7 +144,12 @@ class PillowPlugin(PluginV3):
     def close(self) -> None:
         self._flush_writer()
 
-        if self._image:
+        if self._image and self._request._uri_type == URI_FILE:
+            # the file object belongs to the caller. Leaving pillow's context
+            # manager drops the file without closing it.
+            with self._image:
+                pass
+        elif self._image:
             self._image.close()
 
         self._request.finish()

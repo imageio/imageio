@@ -788,3 +788,17 @@ def test_pillow_readline_on_seekable_stream():
     img = iio.imread(SeekableFileObject(io.BytesIO(xpm)), plugin="pillow")
     assert img.shape == (1, 1, 3)
     assert np.array_equal(img[0, 0], [255, 0, 0])
+
+
+def test_read_keeps_file_object_open(tmp_path):
+    # the caller opened the file, so it's on the caller to close it
+    expected = np.arange(48, dtype=np.uint8).reshape(4, 4, 3)
+    iio.imwrite(tmp_path / "image.png", expected)
+
+    with open(tmp_path / "image.png", "rb") as file:
+        props = iio.improps(file, plugin="pillow")
+        actual = iio.imread(file, plugin="pillow")
+        assert not file.closed
+
+    assert props.shape == (4, 4, 3)
+    assert np.array_equal(actual, expected)
