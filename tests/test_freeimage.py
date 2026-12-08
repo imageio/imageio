@@ -178,6 +178,35 @@ def test_get_ref_im():
             assert rim.shape[:2] == (41, 31)
 
 
+@pytest.mark.parametrize("platform", ["freebsd32", "freebsd64", "linux64"])
+def test_load_freeimage_uses_system_fallback(monkeypatch, tmp_path, platform):
+    from imageio.plugins import _freeimage
+
+    lib = object()
+    candidates = []
+
+    def load_lib(exact_lib_names, lib_names, lib_dirs):
+        candidates.extend(exact_lib_names)
+        assert lib_names == ["freeimage", "libfreeimage"]
+        assert lib_dirs == [str(tmp_path)]
+        return lib, "libfreeimage.so"
+
+    monkeypatch.setattr(_freeimage, "get_platform", lambda: platform)
+    monkeypatch.setattr(_freeimage, "resource_dirs", lambda: [str(tmp_path)])
+    monkeypatch.setattr(_freeimage, "load_lib", load_lib)
+    monkeypatch.delenv("IMAGEIO_FREEIMAGE_LIB", raising=False)
+
+    freeimage = _freeimage.Freeimage()
+    freeimage._load_freeimage()
+
+    assert freeimage._lib is lib
+    assert "libfreeimage.so" in candidates
+    if platform == "linux64":
+        assert candidates[0] == str(
+            tmp_path / "freeimage" / FNAME_PER_PLATFORM[platform]
+        )
+
+
 @pytest.mark.needs_internet
 def test_get_fi_lib(vendored_lib, tmp_userdir):
     from imageio.plugins._freeimage import get_freeimage_lib
