@@ -99,6 +99,7 @@ class PillowPlugin(PluginV3):
             register_avif_opener()
 
         self._image: Image = None
+        self._apng_frame_zero_info = None
         self.images_to_write = []
 
         if request.mode.io_mode == IOMode.read:
@@ -118,6 +119,14 @@ class PillowPlugin(PluginV3):
                     ) from None
 
             self._image = image
+            if image.custom_mimetype == "image/apng":
+                # Some Pillow versions reuse the saved rewind dictionary and
+                # overwrite frame zero's controls as subsequent frames load.
+                self._apng_frame_zero_info = {
+                    key: image.info[key]
+                    for key in ("bbox", "duration", "disposal", "blend")
+                    if key in image.info
+                }
         else:
             self.save_args = {}
 
@@ -539,10 +548,23 @@ class PillowPlugin(PluginV3):
             else:
                 index = 0
 
-        if isinstance(index, int) and self._image.tell() != index:
+        current_index = self._image.tell()
+        if index is Ellipsis and current_index != 0:
+            # Pillow updates its info dictionary when seeking between frames.
+            self._image.seek(0)
+            try:
+                return self.metadata(index=Ellipsis, exclude_applied=exclude_applied)
+            finally:
+                self._image.seek(current_index)
+
+        if isinstance(index, int) and current_index != index:
             self._image.seek(index)
 
         metadata = self._image.info.copy()
+        if index is Ellipsis and self._apng_frame_zero_info is not None:
+            for key in ("bbox", "duration", "disposal", "blend"):
+                metadata.pop(key, None)
+            metadata.update(self._apng_frame_zero_info)
         metadata["mode"] = self._image.mode
         metadata["shape"] = self._image.size
 
