@@ -386,6 +386,99 @@ def test_request_seekable_file_object_readline():
     assert f2.tell() == 0
 
 
+class ShortReadBytesIO(BytesIO):
+    """Return at most two bytes per sized read, as a streaming source can."""
+
+    def read(self, size=-1):
+        return super().read(min(size, 2) if size >= 0 else size)
+
+
+@pytest.mark.parametrize(
+    "stream_class",
+    [pytest.param(BytesIO, id="normal"), pytest.param(ShortReadBytesIO, id="short")],
+)
+@pytest.mark.parametrize(
+    "data",
+    [pytest.param(b"", id="empty"), pytest.param(b"first\nsecond\nlast", id="lines")],
+)
+@pytest.mark.parametrize(
+    "operations",
+    [
+        pytest.param(
+            [
+                ("read", (0,)),
+                ("read", (8,)),
+                ("read", (3,)),
+                ("read", ()),
+                ("read", (1,)),
+                ("seek", (0,)),
+                ("read", (-1,)),
+            ],
+            id="read",
+        ),
+        pytest.param(
+            [
+                ("seek", (8,)),
+                ("read", (3,)),
+                ("seek", (-2, 1)),
+                ("read", (2,)),
+                ("seek", (14,)),
+                ("read", (2,)),
+                ("seek", (-4, 2)),
+                ("read", ()),
+                ("seek", (3, 2)),
+                ("read", (1,)),
+                ("seek", (-100, 1)),
+                ("read", (1,)),
+            ],
+            id="seek",
+        ),
+        pytest.param(
+            [
+                ("readline", (0,)),
+                ("readline", (12,)),
+                ("read", (2,)),
+                ("readline", (12,)),
+                ("seek", (0,)),
+                ("readline", (3,)),
+                ("read", (1,)),
+                ("readline", (3,)),
+                ("readline", (-1,)),
+                ("readline", (None,)),
+                ("readline", (1,)),
+                ("read", (1,)),
+            ],
+            id="readline",
+        ),
+    ],
+)
+def test_request_seekable_file_object_short_reads(stream_class, data, operations):
+    # Regression for issue #1230; the original fix was proposed in PR #1231.
+    source = stream_class(data)
+    wrapped = imageio.core.request.SeekableFileObject(source)
+    reference = BytesIO(data)
+    for method, args in operations:
+        assert getattr(wrapped, method)(*args) == getattr(reference, method)(*args)
+        assert wrapped.tell() == reference.tell()
+    assert not wrapped.closed
+    assert not source.closed
+    wrapped.close()
+    assert wrapped.closed
+    assert source.closed
+
+
+@pytest.mark.parametrize(
+    "stream_class",
+    [pytest.param(BytesIO, id="normal"), pytest.param(ShortReadBytesIO, id="short")],
+)
+def test_request_seekable_file_object_short_reads_png(stream_class):
+    pixels = np.arange(18, dtype=np.uint8).reshape(2, 3, 3)
+    encoded = iio.v3.imwrite("<bytes>", pixels, plugin="pillow", extension=".png")
+    wrapped = imageio.core.request.SeekableFileObject(stream_class(encoded))
+    decoded = iio.v3.imread(wrapped, plugin="pillow", extension=".png")
+    np.testing.assert_array_equal(decoded, pixels)
+
+
 def test_request_file_no_seek():
     class File:
         def read(self, n):
