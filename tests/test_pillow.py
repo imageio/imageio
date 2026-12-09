@@ -167,6 +167,34 @@ def test_png_gamma_correction(test_images: Path):
     assert im2.dtype == "uint8"
 
 
+def test_png_gamma_correction_16bit():
+    # Gamma correction of a 16-bit PNG keeps the uint16 dtype and the
+    # full value range instead of truncating to uint8 (gh-1232)
+    import struct
+
+    from PIL.PngImagePlugin import PngInfo
+
+    pixels = np.array([[0, 1, 1024, 32768, 65535]], dtype=np.uint16)
+    for gamma_value in (100000, 45455, 200000, 1000):
+        metadata = PngInfo()
+        metadata.add(b"gAMA", struct.pack(">I", gamma_value))
+        buffer = io.BytesIO()
+        Image.fromarray(pixels).save(buffer, format="PNG", pnginfo=metadata)
+        result = iio.imread(
+            buffer.getvalue(), plugin="pillow", apply_gamma=True
+        )
+        assert result.dtype == np.uint16
+        assert result.shape == pixels.shape
+
+    # a gamma of 1 is the identity, including the white endpoint
+    metadata = PngInfo()
+    metadata.add(b"gAMA", struct.pack(">I", 100000))
+    buffer = io.BytesIO()
+    Image.fromarray(pixels).save(buffer, format="PNG", pnginfo=metadata)
+    result = iio.imread(buffer.getvalue(), plugin="pillow", apply_gamma=True)
+    assert np.array_equal(result, pixels)
+
+
 def test_jpg_compression(test_images, tmp_path):
     # Note: Note sure if we should test this or pillow
 
