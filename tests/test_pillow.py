@@ -788,3 +788,37 @@ def test_pillow_readline_on_seekable_stream():
     img = iio.imread(SeekableFileObject(io.BytesIO(xpm)), plugin="pillow")
     assert img.shape == (1, 1, 3)
     assert np.array_equal(img[0, 0], [255, 0, 0])
+
+
+def test_v3_index_types():
+    """``index`` must be an int, ``...`` or None -- nothing else.
+
+    A NumPy integer (e.g. from ``np.argmax``) used to be treated like
+    ``...`` by the pillow plugin and silently returned a stacked batch,
+    as did any other non-int value such as a float or a string.
+    """
+    buffer = io.BytesIO()
+    Image.new("RGB", (3, 2), "red").save(
+        buffer,
+        format="GIF",
+        save_all=True,
+        append_images=[Image.new("RGB", (3, 2), "blue")],
+        duration=[100, 300],
+    )
+    data = buffer.getvalue()
+
+    # NumPy integers select a single frame, like plain ints do
+    assert iio.imread(data, plugin="pillow", index=np.int64(0)).shape == (2, 3, 3)
+    assert iio.immeta(data, plugin="pillow", index=np.int64(1))["duration"] == 300
+    assert iio.improps(data, plugin="pillow", index=np.int64(0)).shape == (2, 3, 3)
+
+    # ellipsis still reads the whole stack
+    assert iio.imread(data, plugin="pillow", index=...).shape == (2, 2, 3, 3)
+
+    for bad_index in (1.5, "0", [0], True):
+        with pytest.raises(TypeError):
+            iio.imread(data, plugin="pillow", index=bad_index)
+        with pytest.raises(TypeError):
+            iio.immeta(data, plugin="pillow", index=bad_index)
+        with pytest.raises(TypeError):
+            iio.improps(data, plugin="pillow", index=bad_index)
