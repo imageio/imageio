@@ -45,8 +45,17 @@ class NpzFormat(Format):
             # Load npz file, which provides another file like object
             self._npz = np.load(self.request.get_file())
             assert isinstance(self._npz, np.lib.npyio.NpzFile)
-            # Get list of names, ordered by name, but smarter
-            self._names = sorted(self._npz.files, key=lambda x: x.split("_")[-1])
+            # Get list of names, ordered by name, but smarter: compare a
+            # trailing numeric suffix numerically (arr_2 before arr_10),
+            # not lexicographically.
+            def sort_key(name):
+                suffix = name.split("_")[-1]
+                try:
+                    return (0, int(suffix), name)
+                except ValueError:
+                    return (1, suffix, name)
+
+            self._names = sorted(self._npz.files, key=sort_key)
 
         def _close(self):
             self._npz.close()
