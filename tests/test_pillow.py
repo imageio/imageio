@@ -554,6 +554,33 @@ def test_boolean_reading(tmp_path):
     assert np.allclose(actual, expected)
 
 
+def test_paletted_grayscale_reading(tmp_path):
+    # Bugfix: https://github.com/imageio/imageio/issues/1032
+    expected = np.arange(256, dtype=np.uint8).reshape((16, 16))
+
+    gray_palette = [channel for value in range(256) for channel in (value,) * 3]
+    im = Image.fromarray(expected, mode="P")
+    im.putpalette(gray_palette)
+    im.save(tmp_path / "gray_palette.png")
+
+    actual = iio.imread(tmp_path / "gray_palette.png", plugin="pillow")
+    assert actual.shape == expected.shape
+    assert np.allclose(actual, expected)
+    assert iio.improps(tmp_path / "gray_palette.png", plugin="pillow").shape == (
+        expected.shape
+    )
+
+    color_palette = [
+        channel for value in range(256) for channel in (value, 0, 255 - value)
+    ]
+    im = Image.fromarray(expected, mode="P")
+    im.putpalette(color_palette)
+    im.save(tmp_path / "color_palette.png")
+
+    actual = iio.imread(tmp_path / "color_palette.png", plugin="pillow")
+    assert actual.shape == (*expected.shape, 3)
+
+
 def test_boolean_writing(tmp_path):
     # Bugfix: https://github.com/imageio/imageio/issues/721
     expected = np.arange(256 * 256).reshape((256, 256)) % 2 == 0
