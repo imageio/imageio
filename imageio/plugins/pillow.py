@@ -539,8 +539,9 @@ class PillowPlugin(PluginV3):
             else:
                 index = 0
 
-        if isinstance(index, int) and self._image.tell() != index:
-            self._image.seek(index)
+        target_index = 0 if index is Ellipsis else index
+        if self._image.tell() != target_index:
+            self._image.seek(target_index)
 
         metadata = self._image.info.copy()
         metadata["mode"] = self._image.mode
