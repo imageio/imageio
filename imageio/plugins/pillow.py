@@ -46,6 +46,21 @@ def pillow_version() -> Tuple[int]:
     return tuple(int(x) for x in pil_version.split("."))
 
 
+def _palette_is_grayscale(image: Image.Image) -> bool:
+    # True if a P-mode image's palette only holds gray colors (see #1032).
+    # Images with transparency keep their palette mode (see #475).
+    if image.info.get("transparency") is not None:
+        return False
+    palette = image.getpalette()
+    if palette is None or len(palette) % 3 != 0:
+        return False
+    palette = np.asarray(palette).reshape((-1, 3))
+    # unused palette entries can hold junk values, ignore them
+    start, stop = image.getextrema()
+    valid_palette = palette[start : stop + 1]
+    return bool(np.all(valid_palette == valid_palette[:, :1]))
+
+
 def _exif_orientation_transform(orientation: int, mode: str) -> Callable:
     # get transformation that transforms an image from a
     # given EXIF orientation into the standard orientation
@@ -305,9 +320,13 @@ class PillowPlugin(PluginV3):
         if mode is not None:
             image = image.convert(mode)
         elif image.mode == "P":
-            # adjust for pillow9 changes
-            # see: https://github.com/python-pillow/Pillow/issues/5929
-            image = image.convert(image.palette.mode)
+            if image.palette.mode == "RGB" and _palette_is_grayscale(image):
+                # a gray palette means the image is grayscale (see #1032)
+                image = image.convert("L")
+            else:
+                # adjust for pillow9 changes
+                # see: https://github.com/python-pillow/Pillow/issues/5929
+                image = image.convert(image.palette.mode)
         elif image.format == "PNG" and image.mode == "I":
             major, minor, patch = pillow_version()
 
@@ -602,7 +621,12 @@ class PillowPlugin(PluginV3):
 
         if self._image.mode == "P":
             # mode of palette images is determined by their palette
-            mode = self._image.palette.mode
+            if self._image.palette.mode == "RGB" and _palette_is_grayscale(
+                self._image
+            ):
+                mode = "L"
+            else:
+                mode = self._image.palette.mode
         else:
             mode = self._image.mode
 
