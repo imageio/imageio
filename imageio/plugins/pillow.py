@@ -539,7 +539,10 @@ class PillowPlugin(PluginV3):
             else:
                 index = 0
 
-        if isinstance(index, int) and self._image.tell() != index:
+        if index is Ellipsis:
+            # global metadata lives on the first frame (#1236)
+            self._image.seek(0)
+        elif isinstance(index, int) and self._image.tell() != index:
             self._image.seek(index)
 
         metadata = self._image.info.copy()
