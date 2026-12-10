@@ -1019,6 +1019,15 @@ def test_sort_order_restore():
     assert old_order == new_order
 
 
+@pytest.mark.parametrize("extension", [".png", ".PNG", ".PnG"])
+def test_writing_bytes_with_extension(extension):
+    image = np.arange(9, dtype=np.uint8).reshape(3, 3)
+    encoded = iio.v3.imwrite("<bytes>", image, extension=extension)
+
+    assert encoded.startswith(b"\x89PNG\r\n\x1a\n")
+    np.testing.assert_array_equal(iio.v3.imread(encoded), image)
+
+
 def test_imopen_extension(image_files):
     image_bytes = Path(image_files / "chelsea.png").read_bytes()
 
