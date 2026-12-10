@@ -626,6 +626,33 @@ def test_metadata(test_images):
     assert np.issubdtype(palette.dtype, np.number)
 
 
+def test_global_metadata_after_frame_read():
+    # global metadata must not depend on the last frame read (#1236)
+    for format, kwargs in [
+        ("GIF", {"duration": [100, 300], "loop": 2}),
+        ("PNG", {"duration": [100, 300], "loop": 2}),
+    ]:
+        buffer = io.BytesIO()
+        Image.new("RGB", (3, 2), "red").save(
+            buffer,
+            format=format,
+            save_all=True,
+            append_images=[Image.new("RGB", (3, 2), "blue")],
+            **kwargs,
+        )
+
+        with iio.imopen(buffer.getvalue(), "r", plugin="pillow") as reader:
+            before = reader.metadata(index=...)
+            reader.read(index=1)
+            after = reader.metadata(index=...)
+            default_after = reader.metadata()
+            frame_meta = reader.metadata(index=1)
+
+        assert before == after
+        assert default_after == before
+        assert frame_meta["duration"] == 300
+
+
 def test_apng_reading(tmp_path, test_images):
     # create a APNG
     img = iio.imread(test_images / "newtonscradle.gif")
