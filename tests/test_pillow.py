@@ -626,6 +626,32 @@ def test_metadata(test_images):
     assert np.issubdtype(palette.dtype, np.number)
 
 
+@pytest.mark.parametrize("image_format", ["GIF", "PNG"])
+def test_global_metadata_after_frame_read(image_format):
+    data = io.BytesIO()
+    Image.new("RGB", (3, 2), "red").save(
+        data,
+        format=image_format,
+        save_all=True,
+        append_images=[Image.new("RGB", (3, 2), "blue")],
+        duration=[100, 300],
+        loop=2,
+    )
+
+    with iio.imopen(data.getvalue(), "r", plugin="pillow") as image_file:
+        before = image_file.metadata(index=...)
+        image_file.read(index=1)
+        after = image_file.metadata(index=...)
+        default = image_file.metadata()
+        frame_metadata = image_file.metadata(index=1)
+
+    assert before == after == default
+    assert before["duration"] == 100
+    assert frame_metadata["duration"] == 300
+    if image_format == "GIF":
+        assert "extension" in after
+
+
 def test_apng_reading(tmp_path, test_images):
     # create a APNG
     img = iio.imread(test_images / "newtonscradle.gif")
