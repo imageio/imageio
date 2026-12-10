@@ -608,6 +608,49 @@ def test_properties(image_files: Path):
     assert properties.n_images == 1
 
 
+def test_properties_png16_pillow_mode_i(tmp_path, monkeypatch):
+    # Regression test for #1234: Pillow 10.0 opens 16-bit PNGs in mode "I",
+    # while PillowPlugin.read() decodes them as uint16 on Pillow >= 10.
+    from types import SimpleNamespace
+    import imageio.plugins.pillow as pillow_mod
+
+    img16 = np.arange(16, dtype=np.uint16).reshape(4, 4) * 257
+    png_path = tmp_path / "img16.png"
+    iio.imwrite(png_path, img16, plugin="pillow")
+
+    with iio.imopen(png_path, "r", plugin="pillow") as plugin:
+        # Simulate Pillow 10.0 reporting mode "I" for a 16-bit PNG
+        fake_img = SimpleNamespace(
+            format="PNG",
+            mode="I",
+            width=4,
+            height=4,
+            custom_mimetype=None,
+            seek=lambda _index: None,
+            close=lambda: None,
+        )
+        monkeypatch.setattr(plugin, "_image", fake_img)
+        monkeypatch.setattr(pillow_mod, "pillow_version", lambda: (10, 0, 0))
+        props_10 = plugin.properties()
+        assert props_10.dtype == np.uint16
+        assert props_10.shape == (4, 4)
+        # Source mode must not be mutated
+        assert fake_img.mode == "I"
+
+        # Legacy Pillow < 10 behavior keeps int32
+        monkeypatch.setattr(pillow_mod, "pillow_version", lambda: (9, 5, 0))
+        props_9 = plugin.properties()
+        assert props_9.dtype == np.int32
+
+    # Non-PNG mode "I" (e.g., 32-bit signed TIFF) must still report int32
+    tiff_path = tmp_path / "signed32.tiff"
+    iio.imwrite(
+        tiff_path, np.array([[1, -2], [3, -4]], dtype=np.int32), plugin="pillow"
+    )
+    props_tiff = iio.improps(tiff_path, plugin="pillow")
+    assert props_tiff.dtype == np.int32
+
+
 def test_metadata(test_images):
     meta = iio.immeta(test_images / "newtonscradle.gif")
     assert "version" in meta and meta["version"] == b"GIF89a"

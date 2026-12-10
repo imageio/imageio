@@ -603,6 +603,15 @@ class PillowPlugin(PluginV3):
         if self._image.mode == "P":
             # mode of palette images is determined by their palette
             mode = self._image.palette.mode
+        elif self._image.format == "PNG" and self._image.mode == "I":
+            major, _minor, _patch = pillow_version()
+            if major >= 10:
+                if sys.byteorder == "little":
+                    mode = "I;16"
+                else:  # pragma: no cover
+                    mode = "I;16B"
+            else:
+                mode = self._image.mode
         else:
             mode = self._image.mode
 
