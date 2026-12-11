@@ -341,10 +341,13 @@ class PillowPlugin(PluginV3):
             image = transformation(image)
 
         if apply_gamma and "gamma" in meta:
+            # ``gamma`` is the file gamma (e.g. a PNG's gAMA chunk): the
+            # stored values are linear light raised to that power, so
+            # decoding raises them to the reciprocal power instead.
             gamma = float(meta["gamma"])
             scale = float(65536 if image.dtype == np.uint16 else 255)
             gain = 1.0
-            image = ((image / scale) ** gamma) * scale * gain + 0.4999
+            image = ((image / scale) ** (1 / gamma)) * scale * gain + 0.4999
             image = np.round(image).astype(np.uint8)
 
         if writeable_output and not image.flags["WRITEABLE"]:

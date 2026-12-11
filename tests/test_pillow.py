@@ -159,12 +159,34 @@ def test_png_gamma_correction(test_images: Path):
 
     # Test result depending of application of gamma
     assert im1_meta["gamma"] < 1
-    assert im1.mean() < im2.mean()
+    assert im1.mean() > im2.mean()
 
     assert im1.shape == (512, 768, 3)
     assert im1.dtype == "uint8"
     assert im2.shape == (512, 768, 3)
     assert im2.dtype == "uint8"
+
+
+def test_png_gamma_correction_direction():
+    # The gAMA value is the power the stored values were encoded with,
+    # so applying gamma must raise them to the reciprocal power (gh-971)
+    import struct
+
+    from PIL.PngImagePlugin import PngInfo
+
+    gradient = np.arange(256, dtype=np.uint8).reshape(1, 256)
+    pnginfo = PngInfo()
+    pnginfo.add(b"gAMA", struct.pack(">I", 45455))  # gamma 0.45455
+    buffer = io.BytesIO()
+    Image.fromarray(gradient, mode="L").save(buffer, format="PNG", pnginfo=pnginfo)
+    data = buffer.getvalue()
+
+    corrected = iio.imread(data, plugin="pillow", apply_gamma=True)
+    expected = (gradient / 255) ** (1 / 0.45455) * 255
+    np.testing.assert_allclose(corrected, expected, atol=1)
+    # endpoints are fixed points of the correction
+    assert corrected[0, 0] == 0
+    assert corrected[0, 255] == 255
 
 
 def test_jpg_compression(test_images, tmp_path):
