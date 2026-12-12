@@ -189,6 +189,14 @@ EXAMPLE_IMAGES = {
 }
 
 
+def _is_seekable(file) -> bool:
+    """Whether ``file`` supports ``seek``/``tell``."""
+    try:
+        return file.seekable()
+    except (AttributeError, OSError):
+        return hasattr(file, "seek") and hasattr(file, "tell")
+
+
 class Request(object):
     """ImageResource handling utility.
 
@@ -336,6 +344,10 @@ class Request(object):
             if hasattr(uri, "read") and hasattr(uri, "close"):
                 self._uri_type = URI_FILE
                 self._filename = "<file>"
+                # Backends (and firstbytes) seek, so wrap non-seekable
+                # streams the same way http responses are wrapped.
+                if not _is_seekable(uri):
+                    uri = SeekableFileObject(uri)
                 self._file = uri  # Data must be read from here
         elif is_write_request:
             if hasattr(uri, "write") and hasattr(uri, "close"):
