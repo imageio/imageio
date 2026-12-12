@@ -6,7 +6,7 @@
 
         pip install tifffile
 
-This plugin wraps tifffile, a powerfull library to manipulate TIFF files. It
+This plugin wraps tifffile, a powerful library to manipulate TIFF files. It
 superseeds our previous tifffile plugin and aims to expose all the features of
 tifffile.
 
@@ -46,7 +46,6 @@ context:
 from io import BytesIO
 from typing import Any, Dict, Optional, cast
 import warnings
-import datetime
 
 import numpy as np
 import tifffile
@@ -56,51 +55,32 @@ from ..core.v3_plugin_api import ImageProperties, PluginV3
 from ..typing import ArrayLike
 
 
-def _get_resolution(page):
-    """Get the resolution in a py3.7 compatible way"""
-
-    metadata = {
-        # uncomment once py 3.7 reached EoL - in fact, refactor this
-        # function :)
-        # "resolution_unit": page.resolutionunit,
-        # "resolution": page.resolution,
-    }
-
-    if 296 in page.tags:
-        metadata["resolution_unit"] = page.tags[296].value.value
-
-    if 282 in page.tags and 283 in page.tags and 296 in page.tags:
-        resolution_x = page.tags[282].value
-        resolution_y = page.tags[283].value
-        if resolution_x[1] == 0 or resolution_y[1] == 0:
-            warnings.warn(
-                "Ignoring resulution metadata, "
-                "because at least one direction has a 0 denominator.",
-                RuntimeWarning,
-            )
-        else:
-            metadata["resolution"] = (
-                resolution_x[0] / resolution_x[1],
-                resolution_y[0] / resolution_y[1],
-            )
-
-    return metadata
-
-
-def _get_datatime(page):
-    """Get the datetime in a python 3.7 compatible way"""
-
-    metadata = {
-        # uncomment once python 3.7 is EoL
-        # "datetime": page.datetime,
-    }
+def _get_resolution(page: tifffile.TiffPage) -> Dict[str, Any]:
+    metadata = {}
 
     try:
-        metadata["datetime"] = datetime.datetime.strptime(
-            page.tags[306].value, "%Y:%m:%d %H:%M:%S"
+        metadata["resolution_unit"] = page.tags[296].value.value
+    except KeyError:
+        # tag 296 missing
+        return metadata
+
+    try:
+        resolution_x = page.tags[282].value
+        resolution_y = page.tags[283].value
+
+        metadata["resolution"] = (
+            resolution_x[0] / resolution_x[1],
+            resolution_y[0] / resolution_y[1],
         )
     except KeyError:
+        # tag 282 or 283 missing
         pass
+    except ZeroDivisionError:
+        warnings.warn(
+            "Ignoring resolution metadata because at least one direction has a 0 "
+            "denominator.",
+            RuntimeWarning,
+        )
 
     return metadata
 
@@ -235,13 +215,29 @@ class TifffilePlugin(PluginV3):
         create new series unless ``contiguous=True`` is used, in which case the
         call to write will append to the current series.
 
+        When ``photometric`` / ``planarconfig`` are omitted, ImageIO sets
+        defaults for common RGB layouts so tifffile does not emit deprecation
+        warnings about ambiguous channel-axis interpretation:
+
+        - channel-last arrays (shape ``(..., 3)`` or ``(..., 4)``):
+          ``photometric="rgb"``
+        - channel-first arrays (shape ``(3, ...)`` or ``(4, ...)`` on the
+          third-to-last axis): ``photometric="rgb"`` and
+          ``planarconfig="separate"``
         """
 
         if not is_batch:
             ndimage = np.asarray(ndimage)[None, :]
 
         for image in ndimage:
-            self._fh.write(image, **kwargs)
+            write_kwargs = dict(kwargs)
+            arr = np.asarray(image)
+            if arr.ndim >= 3 and arr.shape[-1] in (3, 4):
+                write_kwargs.setdefault("photometric", "rgb")
+            elif arr.ndim >= 3 and arr.shape[-3] in (3, 4):
+                write_kwargs.setdefault("photometric", "rgb")
+                write_kwargs.setdefault("planarconfig", "separate")
+            self._fh.write(image, **write_kwargs)
 
         if self._request._uri_type == URI_BYTES:
             self._fh.close()
@@ -302,9 +298,12 @@ class TifffilePlugin(PluginV3):
                 if flag_value and hasattr(self._fh, flag + "_metadata"):
                     flavor_metadata = getattr(self._fh, flag + "_metadata")
                     if isinstance(flavor_metadata, tuple):
-                        metadata.update(flavor_metadata[0])
-                    else:
+                        flavor_metadata = flavor_metadata[0]
+                    if isinstance(flavor_metadata, dict):
                         metadata.update(flavor_metadata)
+                    else:
+                        # ome only?
+                        metadata.update({flag: flavor_metadata})
         else:
             # tifffile may return a TiffFrame instead of a page
             target = target.keyframe
@@ -319,9 +318,8 @@ class TifffilePlugin(PluginV3):
                     "description1": target.description1,
                     "description": target.description,
                     "software": target.software,
-                    # update once python 3.7 reached EoL
                     **_get_resolution(target),
-                    **_get_datatime(target),
+                    "datetime": target.datetime,
                 }
             )
 
@@ -335,7 +333,9 @@ class TifffilePlugin(PluginV3):
         single page from the selected series. If ``index=Ellipsis``, ``page`` is
         understood as a flat index, i.e., the selection ignores individual
         series inside the file. If ``index=Ellipsis`` and ``page=None`` then
-        global (file-level) properties is returned.
+        global (file-level) properties are returned. If ``index=Ellipsis``
+        and ``page=...``, file-level properties for the flattened index are
+        returned.
 
         Parameters
         ----------
@@ -346,7 +346,8 @@ class TifffilePlugin(PluginV3):
             If ``Ellipsis`` and ``page=None``, return the properties for the
             batch of all ndimages in the file.
         page : int
-            If ``None`` return the properties of the full ndimage. If ``int``,
+            If ``None`` return the properties of the full ndimage. If ``...``
+            return the properties of the flattened index. If ``int``,
             return the properties of the page at the selected index only.
 
         Returns
@@ -356,7 +357,7 @@ class TifffilePlugin(PluginV3):
 
         """
         index = index or 0
-        page_idx = page or 0
+        page_idx = 0 if page in (None, Ellipsis) else page
 
         if index is Ellipsis:
             target_page = self._fh.pages[page_idx]
@@ -368,15 +369,25 @@ class TifffilePlugin(PluginV3):
             props = ImageProperties(
                 shape=(n_series, *target_page.shape),
                 dtype=target_page.dtype,
+                n_images=n_series,
                 is_batch=True,
-                spacing=_get_resolution(target_page)["resolution"],
+                spacing=_get_resolution(target_page).get("resolution"),
+            )
+        elif index is Ellipsis and page is Ellipsis:
+            n_pages = len(self._fh.pages)
+            props = ImageProperties(
+                shape=(n_pages, *target_page.shape),
+                dtype=target_page.dtype,
+                n_images=n_pages,
+                is_batch=True,
+                spacing=_get_resolution(target_page).get("resolution"),
             )
         else:
             props = ImageProperties(
                 shape=target_page.shape,
                 dtype=target_page.dtype,
                 is_batch=False,
-                spacing=_get_resolution(target_page)["resolution"],
+                spacing=_get_resolution(target_page).get("resolution"),
             )
 
         return props

@@ -84,6 +84,7 @@ support.
 
     imageio.plugins.bsdf
     imageio.plugins.dicom
+    imageio.plugins.pydicom
     imageio.plugins.feisem
     imageio.plugins.ffmpeg
     imageio.plugins.fits
@@ -95,6 +96,7 @@ support.
     imageio.plugins.pillow
     imageio.plugins.pillow_legacy
     imageio.plugins.pyav
+    imageio.plugins.rawpy
     imageio.plugins.simpleitk
     imageio.plugins.spe
     imageio.plugins.swf

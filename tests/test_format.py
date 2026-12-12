@@ -182,9 +182,6 @@ def test_reader_and_writer(test_images, tmp_path):
     with raises(IndexError):
         [im for im in R]
 
-    # Test writer no format
-    raises(ValueError, imageio.get_writer, "foo.unknownext")
-
     # Test streaming reader
     R = F.get_reader(Request(filename1, "ri"))
     R._stream_mode = True
@@ -242,45 +239,11 @@ def test_default_can_read_and_can_write(tmp_path):
     assert not F.can_write(Request(filename1 + ".spam", "w?"))
 
 
-@deprecated_test
-def test_format_selection(test_images, tmp_path):
-    formats = imageio.formats
-    fname1 = test_images / "chelsea.png"
-    fname2 = tmp_path / "test.selectext1"
-    fname3 = tmp_path / "test.haha"
-    open(fname2, "wb")
-    open(fname3, "wb")
-
-    # Test searchinhg for read / write format
-    F = formats.search_read_format(Request(fname1, "ri"))
-    assert isinstance(F, type(formats["PNG"]))
-    F = formats.search_write_format(Request(fname1, "wi"))
-    assert isinstance(F, type(formats["PNG"]))
-
-    # Now with custom format
-    format = MyFormat("test_selection", "xx", "selectext1", "i")
-    formats.add_format(format)
-
-    # Select this format for files it said it could handle in extensions
-    assert ".selectext1" in str(fname2)
-    F = formats.search_read_format(Request(fname2, "ri"))
-    assert type(F) is type(format)
-    F = formats.search_write_format(Request(fname2, "ri"))
-    assert type(F) is type(format)
-
-    # But this custom format also can deal with .haha files
-    assert ".haha" in str(fname3)
-    F = formats.search_read_format(Request(fname3, "ri"))
-    assert type(F) is type(format)
-    F = formats.search_write_format(Request(fname3, "ri"))
-    assert type(F) is type(format)
-
-
 # Format manager
 
 
 @deprecated_test
-def test_format_manager(test_images):
+def test_format_manager(test_images, tmp_path):
     """Test working of the format manager"""
 
     formats = imageio.formats
@@ -303,7 +266,7 @@ def test_format_manager(test_images):
         # assert format.name in fulldocs
 
     fname = test_images / "chelsea.png"
-    fname2 = fname.with_suffix(".noext")
+    fname2 = tmp_path / "chelsea.noext"
     shutil.copy(fname, fname2)
 
     # Check getting
@@ -384,25 +347,27 @@ def test_preferring_fi():
 
 @deprecated_test
 def test_preferring_arbitrary():
+    # Use always-available plugins (no optional extras) so this does not
+    # depend on imageio-ffmpeg being installed. See #1013.
     # Normally, these exotic formats are somewhere in the back
     imageio.formats.sort()
     names = [f.name for f in imageio.formats]
     assert "DICOM" not in names[:10]
-    assert "FFMPEG" not in names[:10]
+    assert "BSDF" not in names[:10]
     assert "NPZ" not in names[:10]
 
     # But we can move them forward
-    imageio.formats.sort("DICOM", "FFMPEG", "NPZ")
+    imageio.formats.sort("DICOM", "BSDF", "NPZ")
     names = [f.name for f in imageio.formats]
     assert names[0] == "DICOM"
-    assert names[1] == "FFMPEG"
+    assert names[1] == "BSDF"
     assert names[2] == "NPZ"
 
     # And back to normal ..
     imageio.formats.sort()
     names = [f.name for f in imageio.formats]
     assert "DICOM" not in names[:10]
-    assert "FFMPEG" not in names[:10]
+    assert "BSDF" not in names[:10]
     assert "NPZ" not in names[:10]
 
 
@@ -436,12 +401,17 @@ def missing_ffmpeg():
     old_ffmpeg = sys.modules.get("imageio_ffmpeg")
     old_plugin = sys.modules.get("imageio.plugins.ffmpeg")
     sys.modules["imageio_ffmpeg"] = None
-    sys.modules.pop("imageio.plugins.ffmpeg")
+    # The plugin is never imported when imageio-ffmpeg is absent (#1013).
+    sys.modules.pop("imageio.plugins.ffmpeg", None)
 
     yield
 
-    sys.modules["imageio_ffmpeg"] = old_ffmpeg
-    sys.modules["imageio.plugins.ffmpeg"] = old_plugin
+    sys.modules.pop("imageio_ffmpeg", None)
+    sys.modules.pop("imageio.plugins.ffmpeg", None)
+    if old_ffmpeg is not None:
+        sys.modules["imageio_ffmpeg"] = old_ffmpeg
+    if old_plugin is not None:
+        sys.modules["imageio.plugins.ffmpeg"] = old_plugin
 
 
 def test_missing_format(missing_ffmpeg):
@@ -450,3 +420,11 @@ def test_missing_format(missing_ffmpeg):
 
     for format in imageio.formats:
         assert format.name != "FFMPEG"
+
+
+def test_touch_warnings(test_images, tmp_path):
+    with pytest.deprecated_call():
+        imageio.formats.search_read_format(Request(test_images / "chelsea.png", "r"))
+
+    with pytest.deprecated_call():
+        imageio.formats.search_write_format(Request(tmp_path / "chelsea.png", "w"))

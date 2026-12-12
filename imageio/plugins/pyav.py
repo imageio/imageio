@@ -37,6 +37,10 @@ context:
     PyAVPlugin.set_video_filter
     PyAVPlugin.container_metadata
     PyAVPlugin.video_stream_metadata
+    PyAVPlugin.iter_audio
+    PyAVPlugin.read_audio
+    PyAVPlugin.init_audio_stream
+    PyAVPlugin.write_audio_frame
 
 Advanced API
 ------------
@@ -51,15 +55,14 @@ below you can find a usage example::
 
     with iio.imopen("test.mp4", "w", plugin="pyav") as file:
         file.init_video_stream("libx264")
-        file.container_metadata["comment"] = "This video has a rotation flag."
-        file.video_stream_metadata["rotate"] = "90"
+        file.container_metadata["comment"] = "This video was created using ImageIO."
 
         for _ in range(5):
             for frame in iio.imiter("imageio:newtonscradle.gif"):
                 file.write_frame(frame)
 
     meta = iio.immeta("test.mp4", plugin="pyav")
-    assert meta["comment"] == "This video has a rotation flag."
+    assert meta["comment"] == "This video was created using ImageIO."
 
 
 
@@ -176,14 +179,15 @@ examples to better understand how to use them.
 
 """
 
+import gc
 from fractions import Fraction
 from math import ceil
-from typing import Any, Dict, List, Optional, Tuple, Union, Generator
-import warnings
+from typing import Any, Dict, Generator, List, Optional, Tuple, Union
 
 import av
 import av.filter
 import numpy as np
+from av.codec.context import Flags
 from numpy.lib.stride_tricks import as_strided
 
 from ..core import Request
@@ -260,6 +264,39 @@ def _get_frame_shape(frame: av.VideoFrame) -> Tuple[int, ...]:
     return tuple(shape)
 
 
+def _get_frame_type(picture_type: int) -> str:
+    """Return a human-readable name for provided picture type
+
+    Parameters
+    ----------
+    picture_type : int
+        The picture type extracted from Frame.pict_type
+
+    Returns
+    -------
+    picture_name : str
+        A human readable name of the picture type
+
+    """
+
+    if not isinstance(picture_type, int):
+        # old pyAV versions send an enum, not an int
+        return picture_type.name
+
+    picture_types = [
+        "NONE",
+        "I",
+        "P",
+        "B",
+        "S",
+        "SI",
+        "SP",
+        "BI",
+    ]
+
+    return picture_types[picture_type]
+
+
 class PyAVPlugin(PluginV3):
     """Support for pyAV as backend.
 
@@ -270,15 +307,15 @@ class PyAVPlugin(PluginV3):
         standard interface to access various the various ImageResources and
         serves them to the plugin as a file object (or file). Check the docs for
         details.
+    container : str
+        Only used during `iio_mode="w"`! If not None, overwrite the default container
+        format chosen by pyav.
+    kwargs : Any
+        Additional kwargs are forwarded to PyAV's constructor.
 
     """
 
-    def __init__(
-        self,
-        request: Request,
-        *,
-        container: str = None,
-    ) -> None:
+    def __init__(self, request: Request, *, container: str = None, **kwargs) -> None:
         """Initialize a new Plugin Instance.
 
         See Plugin's docstring for detailed documentation.
@@ -306,12 +343,12 @@ class PyAVPlugin(PluginV3):
                     # HTTP-based streams like DASH. Note that solving streams
                     # like this is temporary until the new request object gets
                     # implemented.
-                    self._container = av.open(request.raw_uri)
+                    self._container = av.open(request.raw_uri, **kwargs)
                 else:
-                    self._container = av.open(request.get_file())
+                    self._container = av.open(request.get_file(), **kwargs)
                 self._video_stream = self._container.streams.video[0]
                 self._decoder = self._container.decode(video=0)
-            except av.AVError:
+            except av.FFmpegError:
                 if isinstance(request.raw_uri, bytes):
                     msg = "PyAV does not support these `<bytes>`"
                 else:
@@ -333,7 +370,9 @@ class PyAVPlugin(PluginV3):
                 pass  # read-only, nothing we can do
 
             try:
-                self._container = av.open(file_handle, mode="w", format=container)
+                self._container = av.open(
+                    file_handle, mode="w", format=container, **kwargs
+                )
             except ValueError:
                 raise InitializationError(
                     f"PyAV can not write to `{self.request.raw_uri}`"
@@ -459,13 +498,16 @@ class PyAVPlugin(PluginV3):
 
             # reset stream container, because threading model can't change after
             # first access
-            self._video_stream.close()
             self._video_stream = self._container.streams.video[0]
 
             return frames
 
-        if thread_type is not None and thread_type != self._video_stream.thread_type:
+        if thread_type is not None and not (
+            self._video_stream.thread_type == thread_type
+            or self._video_stream.thread_type.name == thread_type
+        ):
             self._video_stream.thread_type = thread_type
+
         if (
             thread_count != 0
             and thread_count != self._video_stream.codec_context.thread_count
@@ -475,9 +517,12 @@ class PyAVPlugin(PluginV3):
             self._video_stream.codec_context.thread_count = thread_count
 
         if constant_framerate is None:
-            constant_framerate = not self._container.format.variable_fps
+            # "variable_fps" is now a flag (handle got removed). Full list at
+            # https://pyav.org/docs/stable/api/container.html#module-av.format
+            variable_fps = bool(self._container.format.flags & 0x400)
+            constant_framerate = not variable_fps
 
-        # note: cheap for contigous incremental reads
+        # note: cheap for contiguous incremental reads
         self._seek(index, constant_framerate=constant_framerate)
         desired_frame = next(self._decoder)
         self._next_idx += 1
@@ -689,7 +734,8 @@ class PyAVPlugin(PluginV3):
         return ImageProperties(
             shape=tuple(shape),
             dtype=_format_to_dtype(frame_template.format),
-            is_batch=True if index is ... else False,
+            n_images=shape[0] if index is ... else None,
+            is_batch=index is ...,
         )
 
     def metadata(
@@ -726,14 +772,6 @@ class PyAVPlugin(PluginV3):
 
         """
 
-        av_version = tuple(int(x) for x in av.__version__.split("."))
-        if av_version == (10, 0, 0):
-            warnings.warn(
-                "PyAV 10.0.0 has known issues reading metadata."
-                " If you need video metadata consider using v9.2.0 instead.",
-                UserWarning,
-            )
-
         metadata = dict()
 
         if index is ...:
@@ -758,7 +796,10 @@ class PyAVPlugin(PluginV3):
             return metadata
 
         if constant_framerate is None:
-            constant_framerate = not self._container.format.variable_fps
+            # "variable_fps" is now a flag (handle got removed). Full list at
+            # https://pyav.org/docs/stable/api/container.html#module-av.format
+            variable_fps = bool(self._container.format.flags & 0x400)
+            constant_framerate = not variable_fps
 
         self._seek(index, constant_framerate=constant_framerate)
         desired_frame = next(self._decoder)
@@ -770,13 +811,13 @@ class PyAVPlugin(PluginV3):
                 "key_frame": bool(desired_frame.key_frame),
                 "time": desired_frame.time,
                 "interlaced_frame": bool(desired_frame.interlaced_frame),
-                "frame_type": desired_frame.pict_type.name,
+                "frame_type": _get_frame_type(desired_frame.pict_type),
             }
         )
 
         # side data
         metadata.update(
-            {item.type.name: item.to_bytes() for item in desired_frame.side_data}
+            {item.type.name: bytes(item) for item in desired_frame.side_data}
         )
 
         return metadata
@@ -790,8 +831,27 @@ class PyAVPlugin(PluginV3):
             if self._audio_stream is not None:
                 self._flush_audio_writer()
 
+        if self._video_stream is not None:
+            self._video_stream = None
+
         if self._container is not None:
             self._container.close()
+
+        # PyAV's Graph and its FilterContexts reference each other, so the graph
+        # stays alive until a cyclic collection. Its destructor joins the filter
+        # workers. Collect here so that join happens on this thread.
+        self._video_filter = None
+        gc.collect()
+
+        # Workaround: PyAV keeps a swscale worker pool on a private thread-local
+        # for the life of the thread. The pool survives container.close() and
+        # deadlocks a later fork inside gc.collect(). Dropping the reformatter
+        # runs its destructor, which joins the workers. Remove this once PyAV
+        # frees the pool itself.
+        thread_local = getattr(av.video.frame, "_thread_local", None)
+        if getattr(thread_local, "reformatter", None) is not None:
+            del thread_local.reformatter
+
         self.request.finish()
 
     def __enter__(self) -> "PyAVPlugin":
@@ -818,7 +878,7 @@ class PyAVPlugin(PluginV3):
         Parameters
         ----------
         codec : str
-            The codec to use, e.g. ``"x264"`` or ``"vp9"``.
+            The codec to use, e.g. ``"h264"`` or ``"vp9"``.
         fps : float
             The desired framerate of the video stream (frames per second).
         pixel_format : str
@@ -844,7 +904,9 @@ class PyAVPlugin(PluginV3):
         file-size (and thus I/O performance).
 
         """
-
+        # It may introduce `OverflowError` if `fps` is float
+        # which is a legacy issue of `pyav`: https://github.com/PyAV-Org/PyAV/issues/242
+        fps = Fraction.from_float(fps).limit_denominator(65535)
         stream = self._container.add_stream(codec, fps)
         stream.time_base = Fraction(1 / fps).limit_denominator(int(2**16 - 1))
         if pixel_format is not None:
@@ -852,7 +914,10 @@ class PyAVPlugin(PluginV3):
         if max_keyframe_interval is not None:
             stream.gop_size = max_keyframe_interval
         if force_keyframes is not None:
-            stream.closed_gop = force_keyframes
+            if force_keyframes:
+                stream.codec_context.flags |= Flags.closed_gop
+            else:
+                stream.codec_context.flags &= ~Flags.closed_gop
 
         self._video_stream = stream
 
@@ -920,7 +985,8 @@ class PyAVPlugin(PluginV3):
             plane_array[...] = frame
 
         stream = self._video_stream
-        av_frame.time_base = stream.codec_context.time_base
+        if stream.codec_context.time_base:
+            av_frame.time_base = stream.codec_context.time_base
         av_frame.pts = self.frames_written
         self.frames_written += 1
 
@@ -929,7 +995,10 @@ class PyAVPlugin(PluginV3):
             if av_frame is None:
                 return
 
-        if stream.frames == 0:
+        if not stream.codec_context.is_open:
+            # the size comes from the frame that reaches the encoder, a filter
+            # may have rescaled it. the first encode opens the codec, and after
+            # that av refuses to change the size
             stream.width = av_frame.width
             stream.height = av_frame.height
 
@@ -1065,12 +1134,8 @@ class PyAVPlugin(PluginV3):
     # Audio interface
     # ---------------
 
-    def iter_audio(
-        self,
-        *,
-        stream_index: int = 0,
-    ) -> np.ndarray:
-        """Yield audio frames from the video's audio stream.
+    def iter_audio(self, *, stream_index: int = 0):
+        """Yield raw audio frames from the selected audio stream.
 
         Parameters
         ----------
@@ -1078,53 +1143,75 @@ class PyAVPlugin(PluginV3):
             Select which audio stream to read, in case there are several present
             (e.g., stereo vs. 5.1). Defaults to 0.
 
-        Returns
-        -------
-        audio_frame: np.ndarray
-            A numpy array with shape ``(channels, samples)`` containing one audio frame.
+        Yields
+        ------
+        audio_frame : np.ndarray
+            One decoded audio frame. Planar layouts are typically shaped
+            ``(channels, samples)``; packed/interleaved layouts may be shaped
+            ``(samples, channels)`` or ``(samples,)`` depending on the codec.
+
+        Notes
+        -----
+        Decoding audio seeks the shared container. After iteration finishes (or
+        is abandoned), the plugin restores the previous video read position so
+        subsequent ``read`` / ``iter`` calls stay consistent.
         """
 
-        for audio_frame in self._container.decode(audio=stream_index):
-            yield audio_frame.to_ndarray()
+        saved_video_idx = self._next_idx
+        self._container.seek(0)
+        try:
+            for audio_frame in self._container.decode(audio=stream_index):
+                # Copy: to_ndarray() views decoder memory that restore may reuse.
+                yield audio_frame.to_ndarray().copy()
+        finally:
+            self._restore_video_decoder(saved_video_idx)
 
     def read_audio(
         self,
+        index: int = ...,
         *,
         stream_index: int = 0,
-        frame_index: int = None,
     ) -> np.ndarray:
-        """Read audio data from the video.
-
-        Defaults to reading the entirety of the video's audio stream (defaults
-        to the first stream if several are present). If ``stream_index`` is
-        provided, the corresponding stream is read. If ``frame_index`` is
-        provided, only the selected audio frame is returned.
+        """Read audio frames from the selected audio stream.
 
         Parameters
         ----------
+        index : int or Ellipsis
+            Select which audio frame to read. If ``...`` (Ellipsis, default),
+            concatenate all frames along the sample axis into a single array.
+            Otherwise, return the frame at the given index. Each audio frame is
+            a contiguous batch of samples as produced by the decoder.
         stream_index : int
             Select which audio stream to read, in case there are several present
             (e.g., stereo vs. 5.1). Defaults to 0.
-        frame_index : int
-            Select which audio frame to read. If None (default), read all audio
-            frames. Each audio frame is a batch of contiguous samples.
 
         Returns
         -------
-        audio: np.ndarray
-            A numpy array with shape ``(channels, samples)`` containing the
-            requested audio data.
+        audio : np.ndarray
+            The requested audio data. Shape depends on layout and ``index``:
+            planar frames are typically ``(channels, samples)``; packed frames
+            may be ``(samples, channels)`` or ``(samples,)``. When
+            ``index=...``, frames are concatenated along the sample axis (no
+            extra batch dimension).
         """
 
+        saved_video_idx = self._next_idx
         self._container.seek(0)
-        audio_iterator = self.iter_audio(stream_index=stream_index)
-
-        if frame_index is None:
-            audio_frame = np.concatenate([frame for frame in audio_iterator], axis=-1)
-        else:
-            for _ in range(frame_index):
-                next(audio_iterator)
-            audio_frame = next(audio_iterator)
+        try:
+            audio_iterator = (
+                frame.to_ndarray()
+                for frame in self._container.decode(audio=stream_index)
+            )
+            if index is ...:
+                # concatenate copies into a new buffer.
+                audio_frame = np.concatenate(list(audio_iterator), axis=-1)
+            else:
+                for _ in range(index):
+                    next(audio_iterator)
+                # Copy before restore; ndarray may view decoder-owned memory.
+                audio_frame = next(audio_iterator).copy()
+        finally:
+            self._restore_video_decoder(saved_video_idx)
 
         return audio_frame
 
@@ -1140,17 +1227,17 @@ class PyAVPlugin(PluginV3):
 
         Parameters
         ----------
-        codec: str
+        codec : str
             The audio codec to use, e.g. ``"aac"`` or ``"mp3"``.
-        format: str
-            The numeric format used to encode audio samples.
-            If ``None``, let PyAV choose.
-        layout: str
+        format : str
+            The numeric format used to encode audio samples, e.g. ``"fltp"``.
+            If ``None``, use the codec's default.
+        layout : str
             The channel layout of the incoming ``frame`` (e.g. ``"mono"``,
-            ``"stereo"``, ``"5.1"``). If ``None``, let PyAV choose.
-        rate: float
+            ``"stereo"``, ``"5.1"``). If ``None``, use the codec's default.
+        rate : float
             The desired sample rate of the audio stream.
-            If ``None``, let PyAV choose.
+            If ``None``, use the codec's default.
         """
         stream = self._container.add_stream(codec, rate)
 
@@ -1162,37 +1249,29 @@ class PyAVPlugin(PluginV3):
 
         self._audio_stream = stream
 
-    def write_audio_frame(
-        self,
-        frame: np.ndarray,
-        *,
-        format: str = None,
-        layout: str = None,
-    ) -> None:
+    def write_audio_frame(self, frame: np.ndarray) -> None:
         """Add a frame to the audio stream.
 
         Parameters
         ----------
-        frame: np.ndarray
-            The samples to be added to the audio stream.
-        format: str
-            The numeric format used to encode audio samples.
-            If ``None``, use the audio stream's format.
-        layout: str
-            The channel layout of the incoming ``frame`` (e.g. ``"mono"``,
-            ``"stereo"``, ``"5.1"``). If ``None``, use the audio stream's
-            format.
+        frame : np.ndarray
+            The samples to be added to the audio stream. Must already match the
+            stream's sample format and channel layout (no conversion is
+            performed yet).
+
+        Raises
+        ------
+        ValueError
+            If ``frame`` cannot be wrapped as an ``av.AudioFrame`` for the
+            stream's format/layout (wrong dtype, shape, or layout).
         """
 
-        # NOTE: The current implementation will fail if the provided `frame` does not have the correct shape and dtype (e.g. if using the default float64).
-        #       We could use a resampler to convert the incoming `frame` to the desired type. This would also allow changing between planar and packed data.
-
-        if format is None:
-            format = self._audio_stream.format.name
-        if layout is None:
-            layout = self._audio_stream.layout.name
-
-        av_frame = av.AudioFrame.from_ndarray(frame, format, layout)
+        av_frame = av.AudioFrame.from_ndarray(
+            frame,
+            self._audio_stream.format.name,
+            self._audio_stream.layout.name,
+        )
+        # PyAV rejects frames with unset sample_rate during encode.
         av_frame.sample_rate = self._audio_stream.sample_rate
 
         for packet in self._audio_stream.encode(av_frame):
@@ -1244,7 +1323,7 @@ class PyAVPlugin(PluginV3):
             planes.append(np_plane)
 
         if len(planes) > 1:
-            # Note: the planes *should* exist inside a contigous memory block
+            # Note: the planes *should* exist inside a contiguous memory block
             # somewhere inside av.Frame however pyAV does not appear to expose this,
             # so we are forced to copy the planes individually instead of wrapping
             # them :(
@@ -1253,6 +1332,18 @@ class PyAVPlugin(PluginV3):
             out = planes[0]
 
         return out
+
+    def _restore_video_decoder(self, index: int) -> None:
+        """Rebuild the video decoder after a container seek used for audio."""
+
+        # Audio decoding leaves the demuxer at an arbitrary position (often
+        # EOF). Seek back to the start before recreating the video decoder.
+        self._container.seek(0)
+        self._decoder = self._container.decode(video=0)
+        self._video_stream = self._container.streams.video[0]
+        self._next_idx = 0
+        if index > 0:
+            self._seek(index)
 
     def _seek(self, index, *, constant_framerate: bool = True) -> Generator:
         """Seeks to the frame at the given index."""
@@ -1292,7 +1383,7 @@ class PyAVPlugin(PluginV3):
 
             index_pts = int(index * pts_delta)
 
-            # this only seeks to the closed (preceeding) keyframe
+            # this only seeks to the closest (preceding) keyframe
             self._container.seek(index_pts, stream=self._video_stream)
             self._decoder = self._container.decode(video=0)
 
@@ -1324,7 +1415,7 @@ class PyAVPlugin(PluginV3):
         if self._video_filter is not None:
             # flush encoder
             for av_frame in self._video_filter:
-                if stream.frames == 0:
+                if not stream.codec_context.is_open:
                     stream.width = av_frame.width
                     stream.height = av_frame.height
                 for packet in stream.encode(av_frame):

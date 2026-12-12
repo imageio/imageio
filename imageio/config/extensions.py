@@ -57,7 +57,7 @@ class FileExtension:
         name=None,
         description=None,
         external_link=None,
-        volume_support=False
+        volume_support=False,
     ):
         self.extension = extension
         self.priority = priority
@@ -158,7 +158,7 @@ extension_list = [
     FileExtension(
         name="Computerized Tomography",
         extension=".ct",
-        priority=["DICOM"],
+        priority=["DICOM", "pydicom"],
     ),
     FileExtension(
         name="Windows Cursor Icons",
@@ -177,7 +177,7 @@ extension_list = [
     FileExtension(
         name="DICOM file format",
         extension=".dcm",
-        priority=["DICOM", "ITK"],
+        priority=["DICOM", "pydicom", "ITK"],
     ),
     FileExtension(
         extension=".dcr",
@@ -201,7 +201,7 @@ extension_list = [
     FileExtension(
         name="DICOM file format",
         extension=".dicom",
-        priority=["ITK"],
+        priority=["ITK", "pydicom"],
     ),
     FileExtension(
         extension=".dng",
@@ -302,7 +302,7 @@ extension_list = [
     FileExtension(
         name="Grassroots DICOM",
         extension=".gdcm",
-        priority=["ITK"],
+        priority=["ITK", "pydicom"],
     ),
     FileExtension(
         name="Graphics Interchange Format",
@@ -583,7 +583,7 @@ extension_list = [
     FileExtension(
         name="Magnetic resonance imaging",
         extension=".mri",
-        priority=["DICOM"],
+        priority=["DICOM", "pydicom"],
     ),
     FileExtension(
         extension=".mrw",
@@ -596,7 +596,7 @@ extension_list = [
     ),
     FileExtension(
         extension=".nef",
-        priority=["RAW-FI"],
+        priority=["RAW-FI", "rawpy"],
     ),
     FileExtension(
         extension=".nhdr",
@@ -762,7 +762,7 @@ extension_list = [
     ),
     FileExtension(
         extension=".raw",
-        priority=["RAW-FI", "LYTRO-ILLUM-RAW", "LYTRO-F01-RAW"],
+        priority=["RAW-FI", "LYTRO-ILLUM-RAW", "LYTRO-F01-RAW", "rawpy"],
     ),
     FileExtension(
         extension=".rdc",
@@ -1854,6 +1854,16 @@ extension_list = [
     FileExtension(
         extension=".btf",
         priority=["tifffile"],
+    ),
+    FileExtension(
+        name="High Efficiency Image File Format",
+        extension=".heic",
+        priority=["pillow"],
+    ),
+    FileExtension(
+        name="AV1 Image File Format",
+        extension=".avif",
+        priority=["pillow"],
     ),
 ]
 extension_list.sort(key=lambda x: x.extension)

@@ -1,7 +1,7 @@
-""" Test DICOM functionality.
-"""
+"""Test DICOM functionality."""
 
 from zipfile import ZipFile
+import warnings
 
 import numpy as np
 
@@ -10,8 +10,15 @@ import pytest
 import imageio.v2 as iio
 import imageio.v3 as iio3
 from imageio import core
-import imageio.plugins.dicom
 from conftest import deprecated_test
+
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:The legacy `DICOM` plugin is deprecated:DeprecationWarning"
+)
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", DeprecationWarning)
+    import imageio.plugins.dicom
 
 
 @pytest.fixture(scope="module")
@@ -191,3 +198,15 @@ def test_v3_reading(test_images):
     actual = iio3.imread(test_images / "dicom_file01.dcm")
 
     assert np.allclose(actual, expected)
+
+
+def test_contiguous_dicom_series(test_images, tmp_path):
+    # this is a regression test for
+    # https://github.com/imageio/imageio/issues/1067
+    fname = test_images / "dicom_issue_1067.zip"
+    with ZipFile(fname) as zip_ref:
+        zip_ref.extractall(tmp_path)
+
+    dname = tmp_path / "modified_dicom_sample1"
+    ims = iio.volread(dname, "DICOM")
+    assert ims.shape == (25, 512, 512)

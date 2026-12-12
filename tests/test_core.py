@@ -1,5 +1,4 @@
-""" Test imageio core functionality.
-"""
+"""Test imageio core functionality."""
 
 import os
 import sys
@@ -354,6 +353,39 @@ def test_request_seekable_file_object():
         assert f.tell() == 150
 
 
+def test_request_seekable_file_object_readline():
+    # regression for https://github.com/imageio/imageio/issues/1007
+    # Pillow's IM/XPM plugins call readline() on HTTP streams wrapped here.
+    SeekableFileObject = imageio.core.request.SeekableFileObject
+    data = b"hello\nworld\nno-nl"
+
+    f1 = BytesIO(data)
+    f2 = SeekableFileObject(BytesIO(data))
+    assert f2.readline() == f1.readline() == b"hello\n"
+    assert f2.readline() == f1.readline() == b"world\n"
+    assert f2.readline() == f1.readline() == b"no-nl"
+    assert f2.readline() == f1.readline() == b""
+
+    f1 = BytesIO(data)
+    f2 = SeekableFileObject(BytesIO(data))
+    assert f2.readline(3) == f1.readline(3) == b"hel"
+    assert f2.readline() == f1.readline() == b"lo\n"
+
+    f1 = BytesIO(data)
+    f2 = SeekableFileObject(BytesIO(data))
+    f1.read(3)
+    f2.read(3)
+    assert f2.readline() == f1.readline() == b"lo\n"
+    f1.seek(0)
+    f2.seek(0)
+    assert f2.readline() == f1.readline() == b"hello\n"
+
+    assert SeekableFileObject(BytesIO(b"")).readline() == b""
+    f2 = SeekableFileObject(BytesIO(data))
+    assert f2.readline(0) == b""
+    assert f2.tell() == 0
+
+
 def test_request_file_no_seek():
     class File:
         def read(self, n):
@@ -444,8 +476,8 @@ def test_util_asarray():
     im1 = core.asarray([[1, 2, 3], [4, 5, 6]])
     im2 = im1.view(type=core.Image)
     im3 = core.asarray(im2)
-    assert type(im2) != np.ndarray
-    assert type(im3) == np.ndarray
+    assert type(im2) is not np.ndarray
+    assert type(im3) is np.ndarray
     if not IS_PYPY:
         for i in (1, 2, 3):
             im1[0, 0] = i
@@ -651,8 +683,7 @@ def test_functions(test_images, tmp_path):
         return  # no support for npz format :(
 
     # Test mimsave()
-    fname5 = str(fname3.with_suffix(""))
-    fname5 += "2.npz"
+    fname5 = tmp_path / "newtonscradle2.npz"
     if os.path.isfile(fname5):
         os.remove(fname5)
     assert not os.path.isfile(fname5)
@@ -783,7 +814,7 @@ def test_imwrite_not_subclass(tmpdir):
             pass
 
         def __array__(self, dtype=None):
-            return np.zeros((4, 4), dtype=dtype)
+            return np.zeros((4, 4), dtype=np.uint8)
 
     filename = os.path.join(str(tmpdir), "foo.bmp")
     iio.v2.imwrite(filename, Foo())
@@ -882,8 +913,11 @@ def test_imopen_installable_plugin(clear_plugins):
 
 
 def test_legacy_object_image_writing(tmp_path):
-    with pytest.raises(ValueError):
-        iio.mimwrite(tmp_path / "foo.gif", np.array([[0]], dtype=object))
+    with pytest.raises(TypeError):
+        # dtype=object should fail with type error
+        iio.mimwrite(
+            tmp_path / "foo.gif", np.array([[[0] * 6, [0] * 6]] * 4, dtype=object)
+        )
 
 
 def test_imiter(test_images):
@@ -923,7 +957,7 @@ def test_faulty_legacy_mode_access():
 def test_mvolread_out_of_bytes(test_images):
     with pytest.raises(RuntimeError):
         iio.mvolread(
-            "https://github.com/imageio/imageio-binaries/blob/master/images/multipage_rgb.tif?raw=true",
+            test_images / "multipage_rgb.tif",
             memtest="1B",
         )
 
@@ -971,9 +1005,6 @@ def test_imopen_explicit_plugin_input(clear_plugins, tmp_path):
         tmp_path / "foo.tiff", "w", legacy_mode=False, plugin=PillowPlugin
     ) as f:
         assert isinstance(f, PillowPlugin)
-
-    with pytest.raises(ValueError):
-        iio.v3.imopen(tmp_path / "foo.tiff", "w", legacy_mode=True, plugin=PillowPlugin)
 
 
 @deprecated_test
