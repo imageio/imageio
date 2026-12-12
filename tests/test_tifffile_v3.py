@@ -49,6 +49,18 @@ def test_basic_roundtrip(tmp_path):
     np.testing.assert_allclose(actual, expected)
 
 
+def test_ome_roundtrip(tmp_path):
+    filename = tmp_path / "test.tiff"
+    expected = np.ones((10, 10, 3), np.uint8) * 2
+
+    tifffile.imwrite(filename, expected, ome=True)
+    meta = iio.immeta(filename)
+    d = meta["ome"]
+
+    # akin to Tifffile.is_ome
+    assert d[:14] == "<?xml version=" and d[-6:] == "</OME>"
+
+
 def test_multiple_images_roundtrip(tmp_path):
     filename = tmp_path / "test.tiff"
     expected = np.ones((10, 10, 3), np.uint8) * 2
@@ -94,7 +106,12 @@ def test_planarconfig(tmp_path):
         if tuple(int(x) for x in tifffile.__version__.split(".")) <= (2021, 11, 2):
             assert tif.series[0].pages[0].tags[284].value == 2
         else:
-            assert tif.series[0].dims == ("sample", "height", "width")
+            # tifffile 2026.6.1+ (Python >= 3.12) uses axes codes; earlier
+            # releases still report long dim names.
+            assert tif.series[0].dims in (
+                ("sample", "height", "width"),
+                ("S", "Y", "X"),
+            )
 
 
 def test_metadata_reading(test_images):

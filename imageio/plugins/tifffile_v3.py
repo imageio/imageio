@@ -215,13 +215,29 @@ class TifffilePlugin(PluginV3):
         create new series unless ``contiguous=True`` is used, in which case the
         call to write will append to the current series.
 
+        When ``photometric`` / ``planarconfig`` are omitted, ImageIO sets
+        defaults for common RGB layouts so tifffile does not emit deprecation
+        warnings about ambiguous channel-axis interpretation:
+
+        - channel-last arrays (shape ``(..., 3)`` or ``(..., 4)``):
+          ``photometric="rgb"``
+        - channel-first arrays (shape ``(3, ...)`` or ``(4, ...)`` on the
+          third-to-last axis): ``photometric="rgb"`` and
+          ``planarconfig="separate"``
         """
 
         if not is_batch:
             ndimage = np.asarray(ndimage)[None, :]
 
         for image in ndimage:
-            self._fh.write(image, **kwargs)
+            write_kwargs = dict(kwargs)
+            arr = np.asarray(image)
+            if arr.ndim >= 3 and arr.shape[-1] in (3, 4):
+                write_kwargs.setdefault("photometric", "rgb")
+            elif arr.ndim >= 3 and arr.shape[-3] in (3, 4):
+                write_kwargs.setdefault("photometric", "rgb")
+                write_kwargs.setdefault("planarconfig", "separate")
+            self._fh.write(image, **write_kwargs)
 
         if self._request._uri_type == URI_BYTES:
             self._fh.close()
@@ -282,9 +298,12 @@ class TifffilePlugin(PluginV3):
                 if flag_value and hasattr(self._fh, flag + "_metadata"):
                     flavor_metadata = getattr(self._fh, flag + "_metadata")
                     if isinstance(flavor_metadata, tuple):
-                        metadata.update(flavor_metadata[0])
-                    else:
+                        flavor_metadata = flavor_metadata[0]
+                    if isinstance(flavor_metadata, dict):
                         metadata.update(flavor_metadata)
+                    else:
+                        # ome only?
+                        metadata.update({flag: flavor_metadata})
         else:
             # tifffile may return a TiffFrame instead of a page
             target = target.keyframe

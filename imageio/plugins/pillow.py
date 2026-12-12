@@ -7,8 +7,10 @@ Backend Library: `Pillow <https://pillow.readthedocs.io/en/stable/>`_
 
 Plugin that wraps the the Pillow library. Pillow is a friendly fork of PIL
 (Python Image Library) and supports reading and writing of common formats (jpg,
-png, gif, tiff, ...). For, the complete list of features and supported formats
-please refer to pillows official docs (see the Backend Library link).
+png, gif, tiff, ...). JPEG XL (``.jxl``) is available when the optional
+``pillow-jxl-plugin`` package is installed (``pip install imageio[pillow-jxl]``).
+For the complete list of features and supported formats please refer to pillows
+official docs (see the Backend Library link).
 
 Parameters
 ----------
@@ -132,7 +134,7 @@ class PillowPlugin(PluginV3):
                 warnings.warn(
                     "Can't determine file format to write as. You _must_"
                     " set `format` during write or the call will fail. Use "
-                    "`extension` to supress this warning. ",
+                    "`extension` to suppress this warning. ",
                     UserWarning,
                 )
                 return
@@ -193,7 +195,7 @@ class PillowPlugin(PluginV3):
         writable_output : bool
             If True, ensure that the image is writable before returning it to
             the user. This incurs a full copy of the pixel data if the data
-            served by pillow is read-only. Consequentially, setting this flag to
+            served by pillow is read-only. Consequently, setting this flag to
             False improves performance for some images.
         pilmode : str
             Deprecated, use `mode` instead.
@@ -211,7 +213,7 @@ class PillowPlugin(PluginV3):
         -----
         If you read a paletted image (e.g. GIF) then the plugin will apply the
         palette by default. Should you wish to read the palette indices of each
-        pixel use ``mode="P"``. The coresponding color pallete can be found in
+        pixel use ``mode="P"``. The corresponding color palette can be found in
         the image's metadata using the ``palette`` key when metadata is
         extracted using the ``exclude_applied=False`` kwarg. The latter is
         needed, as palettes are applied by default and hence excluded by default
@@ -296,7 +298,7 @@ class PillowPlugin(PluginV3):
         writable_output : bool
             If True, ensure that the image is writable before returning it to
             the user. This incurs a full copy of the pixel data if the data
-            served by pillow is read-only. Consequentially, setting this flag to
+            served by pillow is read-only. Consequently, setting this flag to
             False improves performance for some images.
         """
 
@@ -327,7 +329,7 @@ class PillowPlugin(PluginV3):
                 warnings.warn(
                     "Loading 16-bit (uint16) PNG as int32 due to limitations "
                     "in pillow's PNG decoder. This will be fixed in a future "
-                    "version of pillow which will make this warning dissapear.",
+                    "version of pillow which will make this warning disappear.",
                     UserWarning,
                 )
             elif minor < 1:  # pragma: no cover
@@ -447,8 +449,23 @@ class PillowPlugin(PluginV3):
         if not is_batch:
             ndimage = ndimage[None, ...]
 
+        extension = self.request.extension or self.request.format_hint
+        output_format = format or Image.registered_extensions()[extension]
+
         for frame in ndimage:
-            pil_frame = Image.fromarray(frame, mode=mode)
+            if mode == "I" and output_format == "PNG":
+                # fromarray stores the samples as mode "I". PNG cannot store
+                # that, so narrow to 16-bit using the array's endianness.
+                byteorder = frame.dtype.byteorder
+                if byteorder in ("=", "|"):
+                    byteorder = "<" if sys.byteorder == "little" else ">"
+                pil_frame = Image.fromarray(frame).convert(
+                    "I;16" if byteorder == "<" else "I;16B"
+                )
+            elif mode is None:
+                pil_frame = Image.fromarray(frame)
+            else:
+                pil_frame = Image.fromarray(frame, mode=mode)
             if "bits" in kwargs:
                 pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
             self.images_to_write.append(pil_frame)
@@ -466,8 +483,7 @@ class PillowPlugin(PluginV3):
                 UserWarning,
             )
 
-        extension = self.request.extension or self.request.format_hint
-        self.save_args["format"] = format or Image.registered_extensions()[extension]
+        self.save_args["format"] = output_format
         self.save_args.update(kwargs)
 
         # when writing to `bytes` we flush instantly
