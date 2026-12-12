@@ -7,10 +7,8 @@ Backend Library: `Pillow <https://pillow.readthedocs.io/en/stable/>`_
 
 Plugin that wraps the the Pillow library. Pillow is a friendly fork of PIL
 (Python Image Library) and supports reading and writing of common formats (jpg,
-png, gif, tiff, ...). JPEG XL (``.jxl``) is available when the optional
-``pillow-jxl-plugin`` package is installed (``pip install imageio[pillow-jxl]``).
-For the complete list of features and supported formats please refer to pillows
-official docs (see the Backend Library link).
+png, gif, tiff, ...). For, the complete list of features and supported formats
+please refer to pillows official docs (see the Backend Library link).
 
 Parameters
 ----------
