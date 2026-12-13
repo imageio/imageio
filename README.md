@@ -80,6 +80,7 @@ Optional Python packages:
 - tifffile (for working with TIFF files)
 - itk or SimpleITK (for ITK plugin)
 - astropy (for FITS plugin)
+- OpenImageIO (for working with OpenEXR, DPX, and other VFX formats)
 - [imageio-flif](https://codeberg.org/monilophyta/imageio-flif) (for working
   with [FLIF](https://github.com/FLIF-hub/FLIF) image files)
 

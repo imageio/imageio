@@ -26,6 +26,11 @@ plugins to install and/or depend on in your project.
 :mod:`FFMPEG <imageio.plugins.ffmpeg>`
     avi, mkv, mov, mp4, mpeg, mpg, WEBCAM, webm, wmv
 
+:mod:`OpenImageIO <imageio.plugins.openimageio>`
+    bmp, bw, cin, dds (read-only), dpx, exr, gif, hdr, ico (read-only), iff,
+    jpeg, jp2, lbm, pbm, pfm, pgm, png, pnm, ppm, psd (read-only), rgb, rgba,
+    rla, sgi, tga, targa, tif, tiff, webp
+
 :mod:`GDAL <imageio.plugins.gdal>`
     tif, tiff, jpeg, jpg, img, ecw
 
