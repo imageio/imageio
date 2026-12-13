@@ -404,10 +404,9 @@ class PillowPlugin(PluginV3):
             option, it is silently ignored. The available options are described
             in pillow's `image format documentation
             <https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html>`_
-            for each writer. Two imageio-handled options control palette
-            quantization before save: ``bits`` (quantize to ``2**bits`` colors)
-            and ``colors`` (quantize to that many colors). Passing both is an
-            error.
+            for each writer. Two kwargs are handled in imageio internally and
+            control palette quantization before save: ``bits`` (quantize to
+            ``2**bits`` colors) and ``colors`` (quantize to that many colors).
 
         Notes
         -----
