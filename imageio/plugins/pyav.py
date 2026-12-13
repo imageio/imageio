@@ -175,6 +175,7 @@ examples to better understand how to use them.
 
 """
 
+import gc
 from fractions import Fraction
 from math import ceil
 from typing import Any, Dict, Generator, List, Optional, Tuple, Union
@@ -516,7 +517,7 @@ class PyAVPlugin(PluginV3):
             variable_fps = bool(self._container.format.flags & 0x400)
             constant_framerate = not variable_fps
 
-        # note: cheap for contigous incremental reads
+        # note: cheap for contiguous incremental reads
         self._seek(index, constant_framerate=constant_framerate)
         desired_frame = next(self._decoder)
         self._next_idx += 1
@@ -829,6 +830,21 @@ class PyAVPlugin(PluginV3):
         if self._container is not None:
             self._container.close()
 
+        # PyAV's Graph and its FilterContexts reference each other, so the graph
+        # stays alive until a cyclic collection. Its destructor joins the filter
+        # workers. Collect here so that join happens on this thread.
+        self._video_filter = None
+        gc.collect()
+
+        # Workaround: PyAV keeps a swscale worker pool on a private thread-local
+        # for the life of the thread. The pool survives container.close() and
+        # deadlocks a later fork inside gc.collect(). Dropping the reformatter
+        # runs its destructor, which joins the workers. Remove this once PyAV
+        # frees the pool itself.
+        thread_local = getattr(av.video.frame, "_thread_local", None)
+        if getattr(thread_local, "reformatter", None) is not None:
+            del thread_local.reformatter
+
         self.request.finish()
 
     def __enter__(self) -> "PyAVPlugin":
@@ -881,8 +897,9 @@ class PyAVPlugin(PluginV3):
         file-size (and thus I/O performance).
 
         """
-
-        fps = Fraction.from_float(fps)
+        # It may introduce `OverflowError` if `fps` is float
+        # which is a legacy issue of `pyav`: https://github.com/PyAV-Org/PyAV/issues/242
+        fps = Fraction.from_float(fps).limit_denominator(65535)
         stream = self._container.add_stream(codec, fps)
         stream.time_base = Fraction(1 / fps).limit_denominator(int(2**16 - 1))
         if pixel_format is not None:
@@ -971,7 +988,10 @@ class PyAVPlugin(PluginV3):
             if av_frame is None:
                 return
 
-        if stream.frames == 0:
+        if not stream.codec_context.is_open:
+            # the size comes from the frame that reaches the encoder, a filter
+            # may have rescaled it. the first encode opens the codec, and after
+            # that av refuses to change the size
             stream.width = av_frame.width
             stream.height = av_frame.height
 
@@ -1149,7 +1169,7 @@ class PyAVPlugin(PluginV3):
             planes.append(np_plane)
 
         if len(planes) > 1:
-            # Note: the planes *should* exist inside a contigous memory block
+            # Note: the planes *should* exist inside a contiguous memory block
             # somewhere inside av.Frame however pyAV does not appear to expose this,
             # so we are forced to copy the planes individually instead of wrapping
             # them :(
@@ -1197,7 +1217,7 @@ class PyAVPlugin(PluginV3):
 
             index_pts = int(index * pts_delta)
 
-            # this only seeks to the closed (preceeding) keyframe
+            # this only seeks to the closest (preceding) keyframe
             self._container.seek(index_pts, stream=self._video_stream)
             self._decoder = self._container.decode(video=0)
 
@@ -1230,7 +1250,7 @@ class PyAVPlugin(PluginV3):
         if self._video_filter is not None:
             # flush encoder
             for av_frame in self._video_filter:
-                if stream.frames == 0:
+                if not stream.codec_context.is_open:
                     stream.width = av_frame.width
                     stream.height = av_frame.height
                 for packet in stream.encode(av_frame):

@@ -30,7 +30,7 @@ jobs:
     if: github.repository_owner == 'imageio'
     runs-on: ubuntu-latest
     outputs:
-      make_release: ${{ env.make_release }}
+      make_release: ${{ steps.skippy.outputs.make_release }}
     steps:
     - uses: actions/checkout@v4
       with:
@@ -45,11 +45,13 @@ jobs:
       id: skippy
       run: |
         export PYTHONPATH=$PWD:$PYTHONPATH
-        if [[ $(semantic-release version --print 2>/dev/null) = "" ]]; then
-          echo "make_release=false" >> "$GITHUB_ENV"
+        NEXT=$(semantic-release version --print 2>/dev/null)
+        CURRENT=$(semantic-release version --print-last-released 2>/dev/null)
+        if [[ "$NEXT" = "$CURRENT" || -z "$NEXT" ]]; then
+          echo "make_release=false" >> "$GITHUB_OUTPUT"
           echo "No changes to the API detected."
         else
-          echo "make_release=true" >> "$GITHUB_ENV"
+          echo "make_release=true" >> "$GITHUB_OUTPUT"
           echo "Releasing $(semantic-release version --print-tag 2>/dev/null)"
         fi
 
@@ -92,6 +94,9 @@ jobs:
     name: Release new Version
     needs: [cpython_tests, pypy_tests, build_test, docs]
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
     steps:
     - uses: actions/checkout@v4
       with:
@@ -100,4 +105,9 @@ jobs:
       uses: python-semantic-release/python-semantic-release@v10.4.1
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
-        pypi_token: ${{ secrets.PYPI_API_TOKEN }}
+    - name: Upload to GitHub Release
+      uses: python-semantic-release/publish-action@v10.4.1
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+    - name: Upload to PyPI
+      uses: pypa/gh-action-pypi-publish@release/v1

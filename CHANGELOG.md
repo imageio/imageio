@@ -7,6 +7,187 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!--next-version-placeholder-->
 
+## v2.38.2 (2026-11-16)
+
+### Bug
+
+- Read OME metadata in tifffile ([#998](https://github.com/imageio/imageio/pull/998),
+  [`58c91de`](https://github.com/imageio/imageio/commit/58c91de51be12cc5403d069d446dd85a9a595bf4))
+
+### Maint
+
+- Bump aiohttp from 3.14.3 to 3.14.4 ([#1241](https://github.com/imageio/imageio/pull/1241),
+  [`e27abbd`](https://github.com/imageio/imageio/commit/e27abbdb7a49a4ed14aa76a5b70f0d1b8e6dc496))
+
+- Bump black from 26.3.1 to 26.10.1 ([#1247](https://github.com/imageio/imageio/pull/1247),
+  [`abf998f`](https://github.com/imageio/imageio/commit/abf998f5246e3bfeef703501e5e531f6130f09a0))
+
+- Bump certifi from 2026.2.25 to 2026.10.18 ([#1254](https://github.com/imageio/imageio/pull/1254),
+  [`30e8559`](https://github.com/imageio/imageio/commit/30e8559a258ea68be944a25dc6377dc6b6fa8cd6))
+
+- Bump fsspec from 2026.2.0 to 2026.6.0 ([#1221](https://github.com/imageio/imageio/pull/1221),
+  [`9a4a191`](https://github.com/imageio/imageio/commit/9a4a191ac087da20fe38b509e9087a943784b57f))
+
+- Bump pillow from 12.3.0 to 13.0.0 ([#1248](https://github.com/imageio/imageio/pull/1248),
+  [`0d67bae`](https://github.com/imageio/imageio/commit/0d67baef9203192194f1f3f9bcaa58f3b282cb0a))
+
+- Bump soupsieve from 2.9 to 4.0 ([#1259](https://github.com/imageio/imageio/pull/1259),
+  [`8dd276f`](https://github.com/imageio/imageio/commit/8dd276f9aea95a9dbf6677a7fb2f209197e6a38a))
+
+- Bump urllib3 from 2.7.0 to 2.8.0 ([#1218](https://github.com/imageio/imageio/pull/1218),
+  [`803b9ef`](https://github.com/imageio/imageio/commit/803b9ef192e393174d885000842aa7b1199ad608))
+
+- Write 16-bit PNGs on Pillow 13 and test PyPy 8
+  ([#1260](https://github.com/imageio/imageio/pull/1260),
+  [`b69a11c`](https://github.com/imageio/imageio/commit/b69a11cb94907538cde986b5dd98344fa2bd8c2e))
+
+
+## v2.38.1 (2026-10-08)
+
+### Bug
+
+- Correct v2 format argument type hints ([#1206](https://github.com/imageio/imageio/pull/1206),
+  [`8e80054`](https://github.com/imageio/imageio/commit/8e800546200487abf3ca7aa1977ca67d488a5a00))
+
+- Drop Python 3.10, fix PyAV gc stall, temporarily pin pillow on pypy
+  ([`1c83326`](https://github.com/imageio/imageio/commit/1c83326f164809cbd6fd98a8fcd9f6d0ea93e0ea))
+
+### Maint
+
+- Bump multidict from 6.7.1 to 6.9.1 ([#1222](https://github.com/imageio/imageio/pull/1222),
+  [`9a30768`](https://github.com/imageio/imageio/commit/9a307680869171181a7ff9e7f5b41711bf0621c5))
+
+
+## v2.38.0 (2026-09-28)
+
+### Bug
+
+- Implement SeekableFileObject.readline for Pillow HTTP streams (#1007)
+  ([#1209](https://github.com/imageio/imageio/pull/1209),
+  [`b6761b9`](https://github.com/imageio/imageio/commit/b6761b9bb95e74f33a7d10e4685ce0c264515a26))
+
+- Multi-frame writes through pyav fail with av 18.1.0
+  ([#1207](https://github.com/imageio/imageio/pull/1207),
+  [`bbcb9e3`](https://github.com/imageio/imageio/commit/bbcb9e3a2ef4cd84a37cdee877d26edd9c5a538e))
+
+- Solve "prefer_uint8=False upcast uint8 to int16"
+  ([#1186](https://github.com/imageio/imageio/pull/1186),
+  [`00cd1e3`](https://github.com/imageio/imageio/commit/00cd1e36e80f98d69a14e17f87baf2c86785693e))
+
+### Doc
+
+- Document the actual return value of immeta ([#1208](https://github.com/imageio/imageio/pull/1208),
+  [`28ce19c`](https://github.com/imageio/imageio/commit/28ce19c00a18706ce7afb788c946d870d6debb6d))
+
+### Feat
+
+- V3 Plugin for pydicom ([#1197](https://github.com/imageio/imageio/pull/1197),
+  [`f2853f4`](https://github.com/imageio/imageio/commit/f2853f4d2da28adf0356205802c866f1a8f48f85))
+
+### Maint
+
+- Bump soupsieve from 2.8.4 to 2.9 ([#1211](https://github.com/imageio/imageio/pull/1211),
+  [`6903046`](https://github.com/imageio/imageio/commit/6903046ed4d675d7a4f7f1bbff22bf089fed277c))
+
+### Test
+
+- Make FormatManager tests independent of imageio-ffmpeg (#1013)
+  ([#1210](https://github.com/imageio/imageio/pull/1210),
+  [`3b19327`](https://github.com/imageio/imageio/commit/3b193273fa6acc980c97254cf535faf3544d34f1))
+
+
+## v2.37.4 (2026-07-20)
+
+### Bug
+
+- Set filename parameter of FileNotFoundError exception
+  ([#922](https://github.com/imageio/imageio/pull/922),
+  [`28c2401`](https://github.com/imageio/imageio/commit/28c2401839738d39e28e3d7e5b584c6fbe143a2a))
+
+### Doc
+
+- Fix typos in docstrings and comments ([#1193](https://github.com/imageio/imageio/pull/1193),
+  [`eae520f`](https://github.com/imageio/imageio/commit/eae520f8a7469dd681fbee77eeee3d3139d1721b))
+
+### Maint
+
+- Bump aiohttp from 3.13.3 to 3.13.4 ([#1178](https://github.com/imageio/imageio/pull/1178),
+  [`7853240`](https://github.com/imageio/imageio/commit/7853240312fdfa992aa8f9ec6814e282f27460c9))
+
+- Bump aiohttp from 3.13.4 to 3.14.1 ([#1191](https://github.com/imageio/imageio/pull/1191),
+  [`30c3559`](https://github.com/imageio/imageio/commit/30c35592dc8836a44e9733a214838fa1530adb07))
+
+- Bump black from 26.3.0 to 26.3.1 ([#1173](https://github.com/imageio/imageio/pull/1173),
+  [`a1b083f`](https://github.com/imageio/imageio/commit/a1b083f20d3ed293e9b8609e7ee9b7bd5b09150e))
+
+- Bump gdal from 3.12.2 to 3.13.1 ([#1192](https://github.com/imageio/imageio/pull/1192),
+  [`45fb694`](https://github.com/imageio/imageio/commit/45fb6942de4035fc379068e1785915267c2e746c))
+
+- Bump idna from 3.11 to 3.15 ([#1189](https://github.com/imageio/imageio/pull/1189),
+  [`35eefdf`](https://github.com/imageio/imageio/commit/35eefdfb2a1b78bab887d9e7b34f26d1173e78a2))
+
+- Bump pygments from 2.19.2 to 2.20.0 ([#1177](https://github.com/imageio/imageio/pull/1177),
+  [`ff0c95b`](https://github.com/imageio/imageio/commit/ff0c95bf07a9c50c14bf7ac62a95b465ff7b2ab8))
+
+- Bump requests from 2.32.5 to 2.33.0 ([#1176](https://github.com/imageio/imageio/pull/1176),
+  [`8f78220`](https://github.com/imageio/imageio/commit/8f78220f0e97ddcffbb9c6b0d2ba9612503b81d2))
+
+- Bump soupsieve from 2.8.3 to 2.8.4 ([#1195](https://github.com/imageio/imageio/pull/1195),
+  [`e032eea`](https://github.com/imageio/imageio/commit/e032eea65b93801aca1cacad668fcc0f6ffaa93d))
+
+- Bump urllib3 from 2.6.3 to 2.7.0 ([#1184](https://github.com/imageio/imageio/pull/1184),
+  [`5aef494`](https://github.com/imageio/imageio/commit/5aef4946ed991ee6f293c74391a582dadfd78640))
+
+- Set readme content-type in project metadata
+  ([#1165](https://github.com/imageio/imageio/pull/1165),
+  [`9929abb`](https://github.com/imageio/imageio/commit/9929abb19399080f0fe766f705823fe8d79dd980))
+
+### Test
+
+- Update CI to support new dependency versions
+  ([#1196](https://github.com/imageio/imageio/pull/1196),
+  [`dfdc909`](https://github.com/imageio/imageio/commit/dfdc909c225662784c7c9469232bbe46ea983501))
+
+
+## v2.37.3 (2026-03-09)
+
+### Bug
+
+- Update dependencies ([#1172](https://github.com/imageio/imageio/pull/1172),
+  [`971b83e`](https://github.com/imageio/imageio/commit/971b83e048b90ffcd2fa5107bdbf270e9879afaf))
+
+### Maint
+
+- Bump psf/black (dev dependency) to fix security vulnerability
+  ([#1171](https://github.com/imageio/imageio/pull/1171),
+  [`30a8bab`](https://github.com/imageio/imageio/commit/30a8bab9b1c06f2b6fca30c6cb24bf8886484fd2))
+
+
+## v2.37.2 (2025-11-04)
+
+### Bug
+
+- Gracefully handle reading of invalid EXIF orientation in Pillow plugin
+  ([#1159](https://github.com/imageio/imageio/pull/1159),
+  [`8b9d78d`](https://github.com/imageio/imageio/commit/8b9d78df7533d00c9d3d30b3dd5c32178eaea594))
+
+- Prevent OverflowError for FPS in pyav plugin
+  ([#1121](https://github.com/imageio/imageio/pull/1121),
+  [`e03963c`](https://github.com/imageio/imageio/commit/e03963c5b9c8ad5bdbbe9233ee27cdfaa24a9328))
+
+### Maint
+
+- Allow github actions to push to master in CD
+  ([#1163](https://github.com/imageio/imageio/pull/1163),
+  [`0d20b85`](https://github.com/imageio/imageio/commit/0d20b85f209920efbc1d8206fcb31a96ad76013f))
+
+- Fix publishing to GH and PyPI in CD ([#1161](https://github.com/imageio/imageio/pull/1161),
+  [`0b93c57`](https://github.com/imageio/imageio/commit/0b93c57779846b9c4ab8e0192def90c5f59efa69))
+
+- Remove obsolete code for Python <= 3.4 ([#1156](https://github.com/imageio/imageio/pull/1156),
+  [`4fc3034`](https://github.com/imageio/imageio/commit/4fc303427bc441e533cee2d214a47c7a52614e8a))
+
+
 ## v2.37.1 (2025-10-22)
 
 ### Bug
