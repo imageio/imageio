@@ -423,7 +423,7 @@ class PillowPlugin(PluginV3):
         Raises
         ------
         KeyError
-            If both ``bits`` and ``colors`` are given.
+            If both ``bits`` and ``colors`` are passed as kwargs.
 
         """
         if "fps" in kwargs:
