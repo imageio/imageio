@@ -406,7 +406,8 @@ class PillowPlugin(PluginV3):
             <https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html>`_
             for each writer. Two imageio-handled options control palette
             quantization before save: ``bits`` (quantize to ``2**bits`` colors)
-            and ``colors`` (quantize to that many colors).
+            and ``colors`` (quantize to that many colors). Passing both is an
+            error.
 
         Notes
         -----
@@ -414,10 +415,15 @@ class PillowPlugin(PluginV3):
         the ``mode`` explicitly to avoid the batch being identified as a colored
         image.
 
-        If both ``bits`` and ``colors`` are given, a warning is issued and only
-        ``bits`` takes effect. Otherwise, if only ``bits`` is given, the frame
-        is quantized to ``2**bits`` colors. Otherwise, if only ``colors`` is
-        given, the frame is quantized to that many colors.
+        If both ``bits`` and ``colors`` are given, a ``KeyError`` is raised.
+        Otherwise, if only ``bits`` is given, the frame is quantized to
+        ``2**bits`` colors. Otherwise, if only ``colors`` is given, the frame
+        is quantized to that many colors.
+
+        Raises
+        ------
+        KeyError
+            If both ``bits`` and ``colors`` are given.
 
         """
         if "fps" in kwargs:
@@ -473,11 +479,7 @@ class PillowPlugin(PluginV3):
             else:
                 pil_frame = Image.fromarray(frame, mode=mode)
             if "bits" in kwargs and "colors" in kwargs:
-                warnings.warn(
-                    "Both 'bits' and 'colors' were given; only 'bits' takes effect.",
-                    UserWarning,
-                )
-                pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
+                raise KeyError("Cannot specify both 'bits' and 'colors'.")
             elif "bits" in kwargs:
                 pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
             elif "colors" in kwargs:
