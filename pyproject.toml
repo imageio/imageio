@@ -81,6 +81,7 @@ pillow-heif = ["pillow-heif"]
 pillow-jxl = ["pillow-jxl-plugin"]
 pillow = []
 pydicom = ["pydicom"]
+pypng = ["pypng"]
 simpleitk = []
 spe = []
 swf = []
@@ -118,6 +119,7 @@ all-plugins = [
     "pillow-jxl-plugin",
     "psutil",
     "pydicom",
+    "pypng",
     "rawpy",
     "tifffile",
 ]
@@ -127,6 +129,7 @@ all-plugins-pypy = [
     # pillow-heif publishes no wheels for current PyPy and needs libheif to build.
     "pillow-jxl-plugin",
     "psutil",
+    "pypng",
 ]
 full = [
     "astropy",
@@ -141,6 +144,7 @@ full = [
     "pillow-jxl-plugin",
     "psutil",
     "pydicom",
+    "pypng",
     "pydata-sphinx-theme",
     "pytest",
     "pytest-cov",
