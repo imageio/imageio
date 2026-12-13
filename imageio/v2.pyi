@@ -53,7 +53,7 @@ def mimwrite(
     uri: ImageResource, ims: Sequence[ArrayLike], format: str | None = ..., **kwargs
 ) -> None: ...
 def mimwrite(
-    uri: ImageResource | Literal["bytes"],
+    uri: ImageResource | Literal["<bytes>"],
     ims: Sequence[ArrayLike],
     format: str | None = ...,
     **kwargs,
