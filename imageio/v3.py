@@ -3,6 +3,24 @@ import numpy as np
 from .core.imopen import imopen
 
 
+def _validate_index(index):
+    """Check an ``index`` argument and normalize it for the plugins.
+
+    Plugins distinguish a single ndimage from the whole stack by checking
+    whether ``index`` is an int or an ellipsis, so anything else (a float,
+    a string, a NumPy integer, ...) would silently be treated as an
+    ellipsis by some of them. Accept ints and NumPy integers, pass None
+    and ellipsis through, and reject everything else.
+    """
+    if index is None or index is Ellipsis:
+        return index
+    if isinstance(index, bool) or not isinstance(index, (int, np.integer)):
+        raise TypeError(
+            "`index` must be an integer, an ellipsis, or None, " f"but is `{index!r}`."
+        )
+    return int(index)
+
+
 def imread(uri, *, index=None, plugin=None, extension=None, format_hint=None, **kwargs):
     """Read an ndimage from a URI.
 
@@ -38,6 +56,8 @@ def imread(uri, *, index=None, plugin=None, extension=None, format_hint=None, **
     image : ndimage
         The ndimage located at the given URI.
     """
+
+    index = _validate_index(index)
 
     plugin_kwargs = {
         "legacy_mode": False,
@@ -192,6 +212,8 @@ def improps(uri, *, index=None, plugin=None, extension=None, **kwargs):
 
     """
 
+    index = _validate_index(index)
+
     plugin_kwargs = {"legacy_mode": False, "plugin": plugin, "extension": extension}
 
     call_kwargs = kwargs
@@ -244,6 +266,8 @@ def immeta(
         metadata field names and values are the fields' contents.
 
     """
+
+    index = _validate_index(index)
 
     plugin_kwargs = {"legacy_mode": False, "plugin": plugin, "extension": extension}
 
