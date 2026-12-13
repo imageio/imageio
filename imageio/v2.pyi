@@ -33,21 +33,30 @@ def imwrite(
     uri: ImageResource, im: ArrayLike, format: str | None = ..., **kwargs
 ) -> None: ...
 def imwrite(
-    uri: ImageResource | Literal["<bytes>"], im: ArrayLike, format: str | None = ..., **kwargs
+    uri: ImageResource | Literal["<bytes>"],
+    im: ArrayLike,
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes | None: ...
 def mimread(
     uri: ImageResource, format: str | None = ..., memtest=MEMTEST_DEFAULT_MIM, **kwargs
 ) -> List[Array]: ...
 @overload
 def mimwrite(
-    uri: Literal["<bytes>"], ims: Sequence[ArrayLike], format: str | None = ..., **kwargs
+    uri: Literal["<bytes>"],
+    ims: Sequence[ArrayLike],
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes: ...
 @overload
 def mimwrite(
     uri: ImageResource, ims: Sequence[ArrayLike], format: str | None = ..., **kwargs
 ) -> None: ...
 def mimwrite(
-    uri: ImageResource | Literal["bytes"], ims: Sequence[ArrayLike], format: str | None = ..., **kwargs
+    uri: ImageResource | Literal["bytes"],
+    ims: Sequence[ArrayLike],
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes | None: ...
 def volread(uri: ImageResource, format: str | None = ..., **kwargs) -> Array: ...
 @overload
@@ -59,7 +68,10 @@ def volwrite(
     uri: ImageResource, im: ArrayLike, format: str | None = ..., **kwargs
 ) -> None: ...
 def volwrite(
-    uri: ImageResource | Literal["<bytes>"], im: ArrayLike, format: str | None = ..., **kwargs
+    uri: ImageResource | Literal["<bytes>"],
+    im: ArrayLike,
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes | None: ...
 def mvolread(
     uri: ImageResource,
@@ -69,14 +81,20 @@ def mvolread(
 ) -> List[Array]: ...
 @overload
 def mvolwrite(
-    uri: Literal["<bytes>"], ims: Sequence[ArrayLike], format: str | None= None, **kwargs
+    uri: Literal["<bytes>"],
+    ims: Sequence[ArrayLike],
+    format: str | None = None,
+    **kwargs,
 ) -> bytes: ...
 @overload
 def mvolwrite(
     uri: ImageResource, ims: Sequence[ArrayLike], format: str | None = None, **kwargs
 ) -> None: ...
 def mvolwrite(
-    uri: ImageResource | Literal["<bytes>"], ims: Sequence[ArrayLike], format: str | None = ..., **kwargs
+    uri: ImageResource | Literal["<bytes>"],
+    ims: Sequence[ArrayLike],
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes | None: ...
 
 # aliases
