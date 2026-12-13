@@ -687,7 +687,7 @@ extension_list = [
     FileExtension(
         name="Portable Network Graphics",
         extension=".png",
-        priority=["pillow", "PNG-PIL", "PNG-FI", "ITK", "pyav", "opencv"],
+        priority=["pillow", "PNG-PIL", "PNG-FI", "ITK", "pypng", "pyav", "opencv"],
     ),
     FileExtension(
         name="Portable Image Format",
