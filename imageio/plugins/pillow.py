@@ -403,13 +403,20 @@ class PillowPlugin(PluginV3):
             option, it is silently ignored. The available options are described
             in pillow's `image format documentation
             <https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html>`_
-            for each writer.
+            for each writer. Two imageio-handled options control palette
+            quantization before save: ``bits`` (quantize to ``2**bits`` colors)
+            and ``colors`` (quantize to that many colors).
 
         Notes
         -----
         When writing batches of very narrow (2-4 pixels wide) gray images set
         the ``mode`` explicitly to avoid the batch being identified as a colored
         image.
+
+        If both ``bits`` and ``colors`` are given, a warning is issued and only
+        ``bits`` takes effect. Otherwise, if only ``bits`` is given, the frame
+        is quantized to ``2**bits`` colors. Otherwise, if only ``colors`` is
+        given, the frame is quantized to that many colors.
 
         """
         if "fps" in kwargs:
@@ -464,13 +471,14 @@ class PillowPlugin(PluginV3):
                 pil_frame = Image.fromarray(frame)
             else:
                 pil_frame = Image.fromarray(frame, mode=mode)
-            if "bits" in kwargs:
+            if "bits" in kwargs and "colors" in kwargs:
+                warnings.warn(
+                    "Both 'bits' and 'colors' were given; only 'bits' takes effect.",
+                    UserWarning,
+                )
                 pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
-                if "colors" in kwargs:
-                    warnings.warn(
-                        "The current keyword parameters “bits” and ‘colors’ are present simultaneously."
-                        "Only “bits” takes effect!"
-                    )
+            elif "bits" in kwargs:
+                pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
             elif "colors" in kwargs:
                 pil_frame = pil_frame.quantize(colors=kwargs["colors"])
             self.images_to_write.append(pil_frame)
