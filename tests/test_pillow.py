@@ -7,11 +7,10 @@ from pathlib import Path
 import imageio.v3 as iio
 import numpy as np
 import pytest
-from imageio.core.request import InitializationError, Request
+from imageio.core.request import InitializationError, Request, SeekableFileObject
 from imageio.core.v3_plugin_api import PluginV3
 from imageio.plugins.pillow import PillowPlugin
 from PIL import Image, ImageSequence, ImageOps, __version__  # type: ignore
-
 
 PILLOW_VERSION = tuple(int(x) for x in __version__.split("."))
 
@@ -104,7 +103,7 @@ def test_png_16bit(test_images, tmp_path):
         tmp_path / "1.png",
         2 * im.astype(np.uint16),
         plugin="pillow",
-        mode="I;16",
+        mode="I",
     )
     iio.imwrite(tmp_path / "2.png", im, plugin="pillow", mode="L")
 
@@ -771,3 +770,36 @@ def test_webp_remote():
     url = "https://github.com/python-pillow/Pillow/raw/main/Tests/images/hopper_orientation_2.webp"
     im = iio.imread(url, plugin="pillow")
     assert im.shape == (128, 128, 3)
+
+
+def test_pillow_readline_on_seekable_stream():
+    # this is a regression test for
+    # https://github.com/imageio/imageio/issues/1007
+    # Pillow's XPM (and IM) plugins call fp.readline(), which HTTP streams
+    # expose via SeekableFileObject.
+    xpm = (
+        b"/* XPM */\n"
+        b"static char * test_xpm[] = {\n"
+        b'"1 1 1 1",\n'
+        b'"a c #FF0000",\n'
+        b'"a"\n'
+        b"};\n"
+    )
+    img = iio.imread(SeekableFileObject(io.BytesIO(xpm)), plugin="pillow")
+    assert img.shape == (1, 1, 3)
+    assert np.array_equal(img[0, 0], [255, 0, 0])
+
+
+def test_jxl_read(test_images):
+    pytest.importorskip("pillow_jxl")
+    im = iio.imread(test_images / "chelsea.jxl", plugin="pillow")
+    assert im.shape == (300, 451, 3)
+
+
+def test_jxl_write(test_images, tmp_path):
+    pytest.importorskip("pillow_jxl")
+    actual = iio.imread(test_images / "chelsea.png")
+    iio.imwrite(tmp_path / "chelsea.jxl", actual, lossless=True)
+
+    target = iio.imread(tmp_path / "chelsea.jxl")
+    assert np.allclose(actual, target)

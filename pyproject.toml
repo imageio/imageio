@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ImageIO"
-version = "2.37.2"
+version = "2.38.2"
 authors = [
     {name = "ImageIO contributors"}
 ]
@@ -17,7 +17,7 @@ description = "Read and write images and video across all major formats. Support
 
 license = "BSD-2-Clause"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "numpy",
     "pillow>=8.3.2",  # pinned to > 8.3.2 due to security vulnerability (GHSA-98vv-pw6r-q6q4)
@@ -52,7 +52,6 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -79,7 +78,9 @@ freeimage = ["fsspec[http]"]
 lytro = []
 numpy = []
 pillow-heif = ["pillow-heif"]
+pillow-jxl = ["pillow-jxl-plugin"]
 pillow = []
+pydicom = ["pydicom"]
 simpleitk = []
 spe = []
 swf = []
@@ -114,16 +115,18 @@ all-plugins = [
     "imageio-ffmpeg",
     "numpy>2",
     "pillow-heif",
+    "pillow-jxl-plugin",
     "psutil",
+    "pydicom",
     "rawpy",
     "tifffile",
 ]
 all-plugins-pypy = [
     "fsspec[http]",
     "imageio-ffmpeg",
-    "pillow-heif",
+    # pillow-heif publishes no wheels for current PyPy and needs libheif to build.
+    "pillow-jxl-plugin",
     "psutil",
-    "tifffile",
 ]
 full = [
     "astropy",
@@ -135,7 +138,9 @@ full = [
     "numpydoc",
     "numpy>2",
     "pillow-heif",
+    "pillow-jxl-plugin",
     "psutil",
+    "pydicom",
     "pydata-sphinx-theme",
     "pytest",
     "pytest-cov",
@@ -149,10 +154,13 @@ zip-safe = false
 packages = ["imageio", "imageio.core", "imageio.plugins", "imageio.config"]
 
 [tool.setuptools.dynamic]
-readme = {file = ["README.md"]}
+readme = {file = ["README.md"], content-type = "text/markdown"}
 
 [tool.setuptools.package-data]
 imageio = ["py.typed", "**/*.pyi", "*.pyi"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 [tool.flake8]
 # Note: flake8 doesn't natively support pyproject.toml
