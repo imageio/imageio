@@ -78,6 +78,7 @@ freeimage = ["fsspec[http]"]
 lytro = []
 numpy = []
 pillow-heif = ["pillow-heif"]
+pillow-jxl = ["pillow-jxl-plugin"]
 pillow = []
 pydicom = ["pydicom"]
 simpleitk = []
@@ -114,6 +115,7 @@ all-plugins = [
     "imageio-ffmpeg",
     "numpy>2",
     "pillow-heif",
+    "pillow-jxl-plugin",
     "psutil",
     "pydicom",
     "rawpy",
@@ -123,6 +125,7 @@ all-plugins-pypy = [
     "fsspec[http]",
     "imageio-ffmpeg",
     # pillow-heif publishes no wheels for current PyPy and needs libheif to build.
+    "pillow-jxl-plugin",
     "psutil",
 ]
 full = [
@@ -135,6 +138,7 @@ full = [
     "numpydoc",
     "numpy>2",
     "pillow-heif",
+    "pillow-jxl-plugin",
     "psutil",
     "pydicom",
     "pydata-sphinx-theme",

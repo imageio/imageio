@@ -134,6 +134,7 @@ def test_video_format_to_dtype():
     # from these so we have to raise instead.
     fake_formats = [
         "amf",
+        "cuarray",
         "cuda",
         "d3d11",
         "d3d11va_vld",

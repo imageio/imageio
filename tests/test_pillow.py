@@ -788,3 +788,18 @@ def test_pillow_readline_on_seekable_stream():
     img = iio.imread(SeekableFileObject(io.BytesIO(xpm)), plugin="pillow")
     assert img.shape == (1, 1, 3)
     assert np.array_equal(img[0, 0], [255, 0, 0])
+
+
+def test_jxl_read(test_images):
+    pytest.importorskip("pillow_jxl")
+    im = iio.imread(test_images / "chelsea.jxl", plugin="pillow")
+    assert im.shape == (300, 451, 3)
+
+
+def test_jxl_write(test_images, tmp_path):
+    pytest.importorskip("pillow_jxl")
+    actual = iio.imread(test_images / "chelsea.png")
+    iio.imwrite(tmp_path / "chelsea.jxl", actual, lossless=True)
+
+    target = iio.imread(tmp_path / "chelsea.jxl")
+    assert np.allclose(actual, target)
