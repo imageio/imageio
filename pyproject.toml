@@ -77,6 +77,7 @@ ffmpeg = ["imageio-ffmpeg", "psutil"]
 freeimage = ["fsspec[http]"]
 lytro = []
 numpy = []
+openimageio = ["OpenImageIO"]
 pillow-heif = ["pillow-heif"]
 pillow-jxl = ["pillow-jxl-plugin"]
 pillow = []
@@ -114,6 +115,7 @@ all-plugins = [
     "fsspec[http]",
     "imageio-ffmpeg",
     "numpy>2",
+    "OpenImageIO",
     "pillow-heif",
     "pillow-jxl-plugin",
     "psutil",
@@ -137,6 +139,7 @@ full = [
     "imageio-ffmpeg",
     "numpydoc",
     "numpy>2",
+    "OpenImageIO",
     "pillow-heif",
     "pillow-jxl-plugin",
     "psutil",
