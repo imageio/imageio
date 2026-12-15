@@ -177,6 +177,7 @@ examples to better understand how to use them.
 
 import gc
 from fractions import Fraction
+from itertools import chain
 from math import ceil
 from typing import Any, Dict, Generator, List, Optional, Tuple, Union
 
@@ -1182,6 +1183,9 @@ class PyAVPlugin(PluginV3):
     def _seek(self, index, *, constant_framerate: bool = True) -> Generator:
         """Seeks to the frame at the given index."""
 
+        if index < 0:
+            raise IndexError("Frame index must be non-negative")
+
         if index == self._next_idx:
             return  # fast path :)
 
@@ -1215,20 +1219,34 @@ class PyAVPlugin(PluginV3):
             sec_delta = 1 / self._video_stream.guessed_rate
             pts_delta = sec_delta / self._video_stream.time_base
 
-            index_pts = int(index * pts_delta)
+            # Frame indices are relative to the start of the video stream.
+            start_pts = self._video_stream.start_time or 0
+            index_pts = start_pts + int(index * pts_delta)
 
-            # this only seeks to the closest (preceding) keyframe
-            self._container.seek(index_pts, stream=self._video_stream)
-            self._decoder = self._container.decode(video=0)
+            backoff = 0
+            while index_pts >= np.iinfo(np.int64).min:
+                self._container.seek(index_pts, stream=self._video_stream)
+                self._decoder = self._container.decode(video=0)
+                keyframe = next(self._decoder, None)
+                overshoot = 1
+                if keyframe is not None:
+                    keyframe_time = keyframe.pts * keyframe.time_base
+                    keyframe_pts = keyframe_time / self._video_stream.time_base
+                    keyframe_index = round((keyframe_pts - start_pts) / pts_delta)
+                    if keyframe_index <= index:
+                        break
+                    overshoot = keyframe_index - index
 
-            # this may be made faster if we could get the keyframe's time without
-            # decoding it
-            keyframe = next(self._decoder)
-            keyframe_time = keyframe.pts * keyframe.time_base
-            keyframe_pts = int(keyframe_time / self._video_stream.time_base)
-            keyframe_index = keyframe_pts // pts_delta
+                # Some demuxers seek by decode timestamp. The first presentable
+                # frame may be too late, or the seek may have passed the last GOP.
+                backoff = max(2 * backoff, ceil(overshoot * pts_delta))
+                index_pts -= backoff
+            else:
+                raise IndexError(f"Could not seek to frame {index}")
 
-            self._container.seek(index_pts, stream=self._video_stream)
+            # Keep the decoded frame and continue from the same decoder. A second
+            # seek can leave delayed frames buffered from the first one.
+            self._decoder = chain((keyframe,), self._decoder)
             self._next_idx = keyframe_index
 
             frames_to_yield = index - keyframe_index
