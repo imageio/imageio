@@ -639,3 +639,36 @@ def test_lagging_video_stream(test_images):
     if not output.poll(timeout=5):
         proc.kill()
         raise TimeoutError("Test Subprocess failed to respond in time.")
+
+
+@pytest.mark.parametrize("thread_type", ["SLICE", "FRAME", "AUTO"])
+@pytest.mark.parametrize("first_method", ["read", "iter"])
+def test_repeated_requested_thread_count(tmp_path, thread_type, first_method):
+    path = tmp_path / "thread-count.mp4"
+    with av.open(str(path), "w") as container:
+        stream = container.add_stream("mpeg4", rate=10)
+        stream.width = stream.height = 64
+        stream.pix_fmt = "yuv420p"
+        for value in [30, 70, 110, 150]:
+            image = np.full((64, 64, 3), value, dtype=np.uint8)
+            container.mux(
+                stream.encode(av.VideoFrame.from_ndarray(image, format="rgb24"))
+            )
+        container.mux(stream.encode())
+    with av.open(str(path)) as container:
+        expected = [
+            frame.to_ndarray(format="rgb24") for frame in container.decode(video=0)
+        ]
+    with iio.imopen(path, "r", plugin="pyav") as reader:
+        options = dict(thread_type=thread_type, thread_count=4)
+        if first_method == "read":
+            first = reader.read(index=0, **options)
+        else:
+            iterator = reader.iter(**options)
+            first = next(iterator)
+        np.testing.assert_array_equal(first, expected[0])
+        np.testing.assert_array_equal(reader.read(index=1, **options), expected[1])
+        # An actual change must still fail; do not silently ignore new settings.
+        with pytest.raises(RuntimeError, match="Cannot change thread_count"):
+            reader.read(index=2, thread_type=thread_type, thread_count=8)
+        np.testing.assert_array_equal(reader.read(index=2, **options), expected[2])
