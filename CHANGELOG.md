@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!--next-version-placeholder-->
 
+## v2.39.0 (2026-12-21)
+
+### Bug
+
+- Properly parse pillow version using packaging.version.parse() function.
+  ([#1129](https://github.com/imageio/imageio/pull/1129),
+  [`798eb5c`](https://github.com/imageio/imageio/commit/798eb5cb75dd7a6dafd9805a2e7a6541ea1d7881))
+
+### Feat
+
+- Support JPEG-XL image file ([#1114](https://github.com/imageio/imageio/pull/1114),
+  [`68848b5`](https://github.com/imageio/imageio/commit/68848b578186ef1d07233a1b92c45bbe542f3ad2))
+
+### Maint
+
+- Improve type annotations ([#1136](https://github.com/imageio/imageio/pull/1136),
+  [`91d6d8b`](https://github.com/imageio/imageio/commit/91d6d8bd3c0c816d57bc8355496d95935b969e7a))
+
+
 ## v2.38.2 (2026-11-16)
 
 ### Bug
