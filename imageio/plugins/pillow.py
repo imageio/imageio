@@ -554,7 +554,17 @@ class PillowPlugin(PluginV3):
         metadata["shape"] = self._image.size
 
         if self._image.mode == "P" and not exclude_applied:
-            metadata["palette"] = np.asarray(tuple(self._image.palette.colors.keys()))
+            # The colors mapping drops duplicate entries and shifts later indices.
+            palette = self._image.palette
+            if palette.rawmode:
+                # Let Pillow decode packed palettes (e.g. BMP's BGRX).
+                colors = self._image.getpalette(palette.mode)
+            else:
+                # Keep metadata reads lazy for unpacked PNG and GIF palettes.
+                colors = list(palette.palette)
+            metadata["palette"] = np.asarray(colors).reshape(
+                -1, Image.getmodebands(palette.mode)
+            )
 
         if self._image.getexif():
             exif_data = {
