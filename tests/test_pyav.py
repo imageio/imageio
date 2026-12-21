@@ -3,6 +3,7 @@ import io
 import multiprocessing
 import warnings
 from contextlib import ExitStack
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -492,6 +493,46 @@ def test_procedual_writing(test_images):
     actual = iio.imread(buffer, plugin="pyav", extension=".mp4")
 
     assert actual.shape == (280, 720, 1280, 3)
+
+
+@pytest.mark.parametrize(
+    ("extension", "rate", "b_frames"),
+    [
+        (".mp4", 10, 0),
+        (".ts", 10, 0),
+        (".ts", 10, 2),  # Decode order can make the first frame after a seek too late.
+        (".mkv", Fraction(30000, 1001), 0),
+    ],
+)
+def test_seek_with_nonzero_stream_start(tmp_path, extension, rate, b_frames):
+    path = tmp_path / ("offset" + extension)
+    with av.open(str(path), "w") as container:
+        stream = container.add_stream("mpeg4", rate=rate)
+        stream.width = stream.height = 64
+        stream.pix_fmt = "yuv420p"
+        stream.codec_context.gop_size = 6
+        stream.codec_context.max_b_frames = b_frames
+        for i in range(24):
+            image = np.full((64, 64, 3), 8 * i, dtype=np.uint8)
+            frame = av.VideoFrame.from_ndarray(image, format="rgb24")
+            frame.pts = 42 + i
+            frame.time_base = 1 / Fraction(rate)
+            container.mux(stream.encode(frame))
+        container.mux(stream.encode())
+
+    with av.open(str(path)) as container:
+        assert container.streams.video[0].start_time > 0
+        expected = [
+            frame.to_ndarray(format="rgb24") for frame in container.decode(video=0)
+        ]
+
+    with iio.imopen(path, "r", plugin="pyav") as reader:
+        for index in [2, 17, 5, 23, 0]:
+            np.testing.assert_array_equal(reader.read(index=index), expected[index])
+        with pytest.raises(IndexError):
+            reader.read(index=-1)
+        with pytest.raises(StopIteration):
+            reader.read(index=len(expected))
 
 
 def test_multi_frame_libx264_write(tmp_path):
