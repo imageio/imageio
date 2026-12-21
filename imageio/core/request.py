@@ -257,7 +257,14 @@ class Request(object):
                     "`extension` should be a file extension starting with a `.`,"
                     f" but is `{extension}`."
                 )
-            self._extension = extension
+            # Extensions are matched case-insensitively. A few legacy
+            # formats are registered with an uppercase extension, so keep
+            # an exact match and normalize everything else to lowercase.
+            from ..config.extensions import known_extensions
+
+            self._extension = (
+                extension if extension in known_extensions else extension.lower()
+            )
         elif self._filename is not None:
             if self._uri_type in (URI_FILENAME, URI_ZIPPED):
                 path = self._filename
