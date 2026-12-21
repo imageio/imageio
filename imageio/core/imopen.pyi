@@ -1,6 +1,7 @@
 from typing import Literal, Type, TypeVar, overload
 
 from ..plugins.opencv import OpenCVPlugin
+from ..plugins.openimageio import OpenImageIOPlugin
 from ..plugins.pillow import PillowPlugin
 from ..plugins.pyav import PyAVPlugin
 from ..plugins.rawpy import RawPyPlugin
@@ -76,6 +77,15 @@ def imopen(
     extension: str = None,
     format_hint: str = None,
 ) -> OpenCVPlugin: ...
+@overload
+def imopen(
+    uri,
+    io_mode: Literal["r", "w"],
+    *,
+    plugin: Literal["openimageio"],
+    extension: str = None,
+    format_hint: str = None,
+) -> OpenImageIOPlugin: ...
 @overload
 def imopen(
     uri,

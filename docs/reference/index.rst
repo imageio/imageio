@@ -93,6 +93,7 @@ support.
     imageio.plugins.lytro
     imageio.plugins.npz
     imageio.plugins.opencv
+    imageio.plugins.openimageio
     imageio.plugins.pillow
     imageio.plugins.pillow_legacy
     imageio.plugins.pyav

@@ -133,12 +133,17 @@ extension_list = [
     FileExtension(
         name="Silicon Graphics Image",
         extension=".bw",
-        priority=["pillow", "SGI-PIL", "SGI-FI"],
+        priority=["pillow", "SGI-PIL", "SGI-FI", "openimageio"],
     ),
     FileExtension(
         name="Scirra Construct",
         extension=".cap",
         priority=["RAW-FI"],
+    ),
+    FileExtension(
+        name="Kodak Cineon",
+        extension=".cin",
+        priority=["openimageio"],
     ),
     FileExtension(
         name="AMETEK High Speed Camera Format",
@@ -191,7 +196,7 @@ extension_list = [
     FileExtension(
         name="DirectX Texture Container",
         extension=".dds",
-        priority=["pillow", "DDS-FI", "DDS-PIL"],
+        priority=["pillow", "DDS-FI", "DDS-PIL", "openimageio"],
     ),
     FileExtension(
         name="Windows Bitmap",
@@ -238,7 +243,7 @@ extension_list = [
         name="OpenEXR",
         extension=".exr",
         external_link="https://openexr.readthedocs.io/en/latest/",
-        priority=["EXR-FI", "pyav", "opencv"],
+        priority=["EXR-FI", "pyav", "opencv", "openimageio"],
     ),
     FileExtension(
         extension=".fff",
@@ -342,7 +347,7 @@ extension_list = [
     FileExtension(
         name="High Dynamic Range Image",
         extension=".hdr",
-        priority=["HDR-FI", "ITK", "opencv"],
+        priority=["HDR-FI", "ITK", "opencv", "openimageio"],
     ),
     FileExtension(
         extension=".ia",
@@ -365,7 +370,7 @@ extension_list = [
     FileExtension(
         name="ILBM Interleaved Bitmap",
         extension=".iff",
-        priority=["IFF-FI"],
+        priority=["IFF-FI", "openimageio"],
     ),
     FileExtension(
         name="IPTC/NAA",
@@ -484,7 +489,7 @@ extension_list = [
     FileExtension(
         name="ILBM Interleaved Bitmap",
         extension=".lbm",
-        priority=["IFF-FI"],
+        priority=["IFF-FI", "openimageio"],
     ),
     FileExtension(
         name="Lytro F01",
@@ -640,7 +645,7 @@ extension_list = [
     FileExtension(
         name="Portable Bitmap",
         extension=".pbm",
-        priority=["PGM-FI", "PGMRAW-FI", "pyav", "opencv"],
+        priority=["PGM-FI", "PGMRAW-FI", "pyav", "opencv", "openimageio"],
     ),
     FileExtension(
         name="Kodak PhotoCD",
@@ -667,12 +672,12 @@ extension_list = [
     ),
     FileExtension(
         extension=".pfm",
-        priority=["PFM-FI", "pyav", "opencv"],
+        priority=["PFM-FI", "pyav", "opencv", "openimageio"],
     ),
     FileExtension(
         name="Portable Greymap",
         extension=".pgm",
-        priority=["pillow", "PGM-FI", "PGMRAW-FI", "pyav", "opencv"],
+        priority=["pillow", "PGM-FI", "PGMRAW-FI", "pyav", "opencv", "openimageio"],
     ),
     FileExtension(
         name="Macintosh PICT",
@@ -692,17 +697,17 @@ extension_list = [
     FileExtension(
         name="Portable Image Format",
         extension=".pnm",
-        priority=["pillow", "opencv"],
+        priority=["pillow", "opencv", "openimageio"],
     ),
     FileExtension(
         name="Pbmplus image",
         extension=".ppm",
-        priority=["pillow", "PPM-PIL", "pyav"],
+        priority=["pillow", "PPM-PIL", "pyav", "openimageio"],
     ),
     FileExtension(
         name="Pbmplus image",
         extension=".pbm",
-        priority=["pillow", "PPM-PIL", "PPM-FI"],
+        priority=["pillow", "PPM-PIL", "PPM-FI", "openimageio"],
     ),
     FileExtension(
         name="Portable image format",
@@ -727,7 +732,7 @@ extension_list = [
     FileExtension(
         name="Adope Photoshop 2.5 and 3.0",
         extension=".psd",
-        priority=["pillow", "PSD-PIL", "PSD-FI"],
+        priority=["pillow", "PSD-PIL", "PSD-FI", "openimageio"],
     ),
     FileExtension(
         extension=".ptx",
@@ -771,12 +776,17 @@ extension_list = [
     FileExtension(
         name="Silicon Graphics Image",
         extension=".rgb",
-        priority=["pillow", "SGI-PIL"],
+        priority=["pillow", "SGI-PIL", "openimageio"],
     ),
     FileExtension(
         name="Silicon Graphics Image",
         extension=".rgba",
-        priority=["pillow", "SGI-PIL"],
+        priority=["pillow", "SGI-PIL", "openimageio"],
+    ),
+    FileExtension(
+        name="Wavefront RLA",
+        extension=".rla",
+        priority=["openimageio"],
     ),
     FileExtension(
         extension=".rw2",
@@ -793,7 +803,7 @@ extension_list = [
     FileExtension(
         name="Silicon Graphics Image",
         extension=".sgi",
-        priority=["pillow", "SGI-PIL", "pyav"],
+        priority=["pillow", "SGI-PIL", "pyav", "openimageio"],
     ),
     FileExtension(
         name="SPE File Format",
@@ -832,12 +842,12 @@ extension_list = [
     FileExtension(
         name="Truevision TGA",
         extension=".targa",
-        priority=["pillow", "TARGA-FI"],
+        priority=["pillow", "TARGA-FI", "openimageio"],
     ),
     FileExtension(
         name="Truevision TGA",
         extension=".tga",
-        priority=["pillow", "TGA-PIL", "TARGA-FI", "pyav"],
+        priority=["pillow", "TGA-PIL", "TARGA-FI", "pyav", "openimageio"],
     ),
     FileExtension(
         name="Tagged Image File",
@@ -941,8 +951,9 @@ extension_list = [
         priority=["pillow", "XVTHUMB-PIL"],
     ),
     FileExtension(
+        name="Digital Picture Exchange",
         extension=".dpx",
-        priority=["pyav"],
+        priority=["pyav", "openimageio"],
     ),
     FileExtension(
         extension=".im1",
