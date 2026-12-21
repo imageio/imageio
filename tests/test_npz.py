@@ -76,3 +76,20 @@ def test_npz_reading_writing(tmp_path):
     pytest.raises(IndexError, R.get_data, 3)
     pytest.raises(RuntimeError, R.get_meta_data, None)  # no meta data support
     pytest.raises(RuntimeError, R.get_meta_data, 0)  # no meta data support
+
+
+def test_npz_many_images_keep_order(tmp_path):
+    """Images beyond the ninth must not be reordered on read.
+
+    The writer stores frames as ``arr_0`` ... ``arr_11``; sorting those
+    names lexicographically would read them back as 0, 1, 10, 11, 2, ...
+    """
+    if IS_PYPY:
+        return  # no support for npz format :(
+
+    filename = tmp_path / "test_npz_many.npz"
+    frames = [np.full((2, 2), i, np.uint8) for i in range(12)]
+    iio.mimwrite(filename, frames)
+
+    ims = iio.mimread(filename)
+    assert [int(im[0, 0]) for im in ims] == list(range(12))
