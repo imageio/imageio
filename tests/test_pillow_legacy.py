@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import imageio
+import imageio.v3 as iio
 from imageio import core
 from conftest import deprecated_test
 
@@ -520,3 +521,15 @@ def test_write_jpg_to_bytes_io():
 
     image_from_file = imageio.imread(bytes_io)
     assert np.allclose(image_from_file, image)
+
+
+@pytest.mark.parametrize("data", [b"a", b"ab", b"abc", b"P"])
+def test_short_file_not_readable(tmp_path, data):
+    # regression test for https://github.com/imageio/imageio/issues/1202
+    # Pillow's DIB accept function raises struct.error on less than 4 bytes and,
+    # in older versions, the PPM one raises IndexError on a lone b"P"
+    fname = tmp_path / "short.bin"
+    fname.write_bytes(data)
+
+    with pytest.raises(OSError, match="Could not find a backend"):
+        iio.imread(fname)
