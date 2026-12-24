@@ -254,3 +254,35 @@ def test_properties(test_images, tmp_path):
                 ).n_images
                 == 2
             )
+
+
+def test_spe3_footer_offset_clamped(tmp_path):
+    def make(name, xdim, ydim, datatype, footer):
+        buf = bytearray(4100)
+        struct.pack_into("<H", buf, 42, xdim)
+        struct.pack_into("<H", buf, 656, ydim)
+        struct.pack_into("<h", buf, 108, datatype)
+        struct.pack_into("<Q", buf, 678, footer)
+        struct.pack_into("<i", buf, 1446, 1)
+        struct.pack_into("<f", buf, 1992, 3.0)
+        path = tmp_path / name
+        path.write_bytes(bytes(buf) + struct.pack("<6H", 1, 2, 3, 4, 5, 6) + b"<xml/>")
+        return path
+
+    # Footer past EOF must not defeat check_filesize (was: 16 GiB alloc attempt)
+    hostile = make("hostile.spe", 65535, 65535, 0, 1 << 62)
+    with pytest.warns(UserWarning):
+        with iio.imopen(hostile, "r", plugin="SPE") as img:
+            assert img.properties(index=...).n_images == 0
+            with pytest.raises(IndexError):
+                img.read(index=0)
+    # Footer before data start: no negative frame count
+    zero = make("zero.spe", 3, 2, 3, 0)
+    with pytest.warns(UserWarning):
+        with iio.imopen(zero, "r", plugin="SPE") as img:
+            assert img.properties(index=...).n_images == 0
+    # Valid SPE3 unchanged
+    valid = make("valid.spe", 3, 2, 3, 4112)
+    np.testing.assert_equal(
+        iio.imread(valid, plugin="SPE", index=0), [[1, 2, 3], [4, 5, 6]]
+    )
