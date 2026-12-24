@@ -4,15 +4,30 @@
 
 """Data downloading and reading functions"""
 
+import hashlib
 from math import log
 import os
 from os import path as op
+from secrets import token_hex
 import sys
 import shutil
 import time
 
 from . import appdata_dir, resource_dirs
 from . import StdoutProgressIndicator, urlopen
+
+# Keep these hashes in sync with FNAME_PER_PLATFORM and the pinned revision.
+_FREEIMAGE_SHA256 = {
+    "FreeImage-3.18.0-win32.dll": "f5914cf345f20177203e72987eca4a442ddd50934eb6273aa433c177e9640a41",
+    "FreeImage-3.18.0-win64.dll": "4594bd0538f7f6b05148b00996ff36ddfedef8d66910e931503dcfebf8efe1db",
+    "libfreeimage-3.16.0-linux32.so": "7c13b3c9f41e620d9d9f0fa89e1a38702c86511459180b39ae81e860d287960c",
+    "libfreeimage-3.16.0-linux64.so": "8ba7be1e5d2bc8ffc94d111cb05f7de3dbbfd4af4d502a54eb22c4708021897c",
+    "libfreeimage-3.16.0-osx10.6.dylib": "291a772ccd2952861810d85387722990e77b02cb4fb7aec1efe87374bfad561e",
+}
+
+
+class _ChecksumError(ValueError):
+    """The downloaded file does not match its expected SHA-256 digest."""
 
 
 class InternetNotAllowedError(IOError):
@@ -37,7 +52,9 @@ def get_remote_file(fname, directory=None, force_download=False, auto=True):
     fname : str
         The relative filename on the remote data repository to download.
         These correspond to paths on
-        ``https://github.com/imageio/imageio-binaries/``.
+        ``https://github.com/imageio/imageio-binaries/``. New FreeImage
+        downloads are checked against pinned SHA-256 hashes. Local copies
+        are used without verification.
     directory : str | None
         The directory where the file will be cached if a download was
         required to obtain the file. By default, the appdata directory
@@ -58,8 +75,6 @@ def get_remote_file(fname, directory=None, force_download=False, auto=True):
     fname : str
         The path to the file on the local system.
     """
-    _url_root = "https://github.com/imageio/imageio-binaries/raw/master/"
-    url = _url_root + fname
     nfname = op.normcase(fname)  # convert to native
     # Get dirs to look for the resource
     given_directory = directory
@@ -107,6 +122,19 @@ def get_remote_file(fname, directory=None, force_download=False, auto=True):
     if not auto:
         raise NeedDownloadError()
 
+    # Match the local path, but preserve the case of the remote filename on Windows.
+    relative_path = op.normpath(nfname)
+    for name, expected_sha256 in _FREEIMAGE_SHA256.items():
+        if relative_path == op.normcase("freeimage/" + name):
+            url = (
+                "https://raw.githubusercontent.com/imageio/imageio-binaries/"
+                f"f8f64710ea88e7e4a352c0f7d8c0deac9f5fd685/freeimage/{name}"
+            )
+            break
+    else:
+        expected_sha256 = None
+        url = "https://github.com/imageio/imageio-binaries/raw/master/" + fname
+
     # Get filename to store to and make sure the dir exists
     filename = op.join(directory, nfname)
     if not op.isdir(op.dirname(filename)):
@@ -116,19 +144,19 @@ def get_remote_file(fname, directory=None, force_download=False, auto=True):
         # On CI, we retry a few times ...
         for i in range(2):
             try:
-                _fetch_file(url, filename)
+                _fetch_file(url, filename, expected_sha256=expected_sha256)
                 return filename
             except IOError:
                 time.sleep(0.5)
         else:
-            _fetch_file(url, filename)
+            _fetch_file(url, filename, expected_sha256=expected_sha256)
             return filename
     else:  # pragma: no cover
-        _fetch_file(url, filename)
+        _fetch_file(url, filename, expected_sha256=expected_sha256)
         return filename
 
 
-def _fetch_file(url, file_name, print_destination=True):
+def _fetch_file(url, file_name, print_destination=True, expected_sha256=None):
     """Load requested file, downloading it if needed or requested
 
     Parameters
@@ -140,8 +168,8 @@ def _fetch_file(url, file_name, print_destination=True):
     print_destination: bool, optional
         If true, destination of where file was saved will be printed after
         download finishes.
-    resume: bool, optional
-        If true, try to resume partially downloaded files.
+    expected_sha256: str, optional
+        SHA-256 hex digest to verify before replacing the destination.
     """
     # Adapted from NISL:
     # https://github.com/nisl/tutorial/blob/master/nisl/datasets.py
@@ -151,34 +179,46 @@ def _fetch_file(url, file_name, print_destination=True):
         "downloading it now." % os.path.basename(file_name)
     )
 
-    temp_file_name = file_name + ".part"
-    local_file = None
     initial_size = 0
     errors = []
     for tries in range(4):
+        temp_file_name = None
         try:
             # Checking file size and displaying it alongside the download url
             remote_file = urlopen(url, timeout=5.0)
             file_size = int(remote_file.headers["Content-Length"].strip())
             size_str = _sizeof_fmt(file_size)
             print("Try %i. Download from %s (%s)" % (tries + 1, url, size_str))
-            # Downloading data (can be extended to resume if need be)
-            local_file = open(temp_file_name, "wb")
-            _chunk_read(remote_file, local_file, initial_size=initial_size)
-            # temp file must be closed prior to the move
-            if not local_file.closed:
-                local_file.close()
-            shutil.move(temp_file_name, file_name)
+            # Use a unique name that cannot be mistaken for a shared library.
+            with open(
+                op.join(op.dirname(file_name), token_hex(8) + ".part"), "x+b"
+            ) as local_file:
+                temp_file_name = local_file.name
+                _chunk_read(remote_file, local_file, initial_size=initial_size)
+                if expected_sha256 is not None:
+                    local_file.seek(0)
+                    actual = hashlib.file_digest(local_file, "sha256").hexdigest()
+                    if actual != expected_sha256:
+                        raise _ChecksumError(
+                            f"SHA-256 mismatch for {op.basename(url)}: "
+                            f"expected {expected_sha256}, got {actual}"
+                        )
+            os.replace(temp_file_name, file_name)
+            temp_file_name = None
             if print_destination is True:
                 sys.stdout.write("File saved as %s.\n" % file_name)
             break
+        except _ChecksumError:
+            raise
         except Exception as e:
             errors.append(e)
             print("Error while fetching file: %s." % str(e))
         finally:
-            if local_file is not None:
-                if not local_file.closed:
-                    local_file.close()
+            if temp_file_name is not None:
+                try:
+                    os.remove(temp_file_name)
+                except OSError:
+                    pass  # Preserve the original download or checksum error.
     else:
         raise IOError(
             "Unable to download %r. Perhaps there is no internet "
