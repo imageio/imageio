@@ -551,7 +551,7 @@ class PillowPlugin(PluginV3):
 
         metadata = self._image.info.copy()
         metadata["mode"] = self._image.mode
-        metadata["shape"] = self._image.size
+        metadata["shape"] = (self._image.height, self._image.width)
 
         if self._image.mode == "P" and not exclude_applied:
             metadata["palette"] = np.asarray(tuple(self._image.palette.colors.keys()))
