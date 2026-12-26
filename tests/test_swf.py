@@ -203,3 +203,72 @@ def test_types(test_images, tmp_path):
             assert im2.dtype == np.uint8
             if len(shape) == 3 and dtype == np.uint8:
                 assert (im1[:, :, 0] == im2[:, :, 0]).all()
+
+
+def _minimal_fws_header():
+    # Compact FWS header: signature, version, length, empty RECT, fps, frames.
+    return b"FWS" + bytes([8]) + b"\x00\x00\x00\x00" + b"\x00" + b"\x00\x0c" + b"\x01\x00"
+
+
+def test_truncated_short_tag_raises(tmp_path):
+    # A short tag whose payload is missing used to make the scanner seek
+    # backwards and never finish. The reader must fail instead.
+    path = tmp_path / "truncated.swf"
+    path.write_bytes(_minimal_fws_header() + b"\x41\x00")
+
+    with pytest.raises(RuntimeError):
+        iio.mimread(path, "swf")
+
+    import imageio.v3 as iio3
+
+    with pytest.raises(RuntimeError):
+        list(iio3.imiter(path, plugin="SWF"))
+
+
+def test_short_showframe_without_end_tag(tmp_path):
+    path = tmp_path / "short-show.swf"
+    # ShowFrame is type 1, length 0: header 0x40 0x00.
+    path.write_bytes(_minimal_fws_header() + b"\x40\x00")
+
+    assert iio.mimread(path, "swf") == []
+
+
+def test_small_roundtrip_and_compressed_length(tmp_path):
+    frame = np.zeros((4, 6, 3), dtype=np.uint8)
+    frame[:] = (10, 20, 30)
+    raw = tmp_path / "small.swf"
+    compressed = tmp_path / "small-c.swf"
+
+    iio.mimsave(raw, [frame], "swf")
+    iio.mimsave(compressed, [frame], "swf", compress=True)
+
+    out = iio.mimread(raw, "swf")
+    assert len(out) == 1
+    assert out[0].shape == (4, 6, 4)
+
+    compressed_bytes = compressed.read_bytes()
+    declared = int.from_bytes(compressed_bytes[4:8], "little")
+    assert compressed_bytes[:3] == b"CWS"
+    assert declared > len(compressed_bytes)
+    out_c = iio.mimread(compressed, "swf")
+    assert len(out_c) == 1
+    assert (out_c[0] == out[0]).all()
+
+
+def test_legacy_compressed_length_still_reads(tmp_path):
+    # Older ImageIO compressed output stored the on-disk size in FileLength.
+    import zlib
+
+    frame = np.zeros((4, 6, 3), dtype=np.uint8)
+    frame[:] = (1, 2, 3)
+    raw = tmp_path / "legacy-src.swf"
+    iio.mimsave(raw, [frame], "swf")
+    raw_bytes = raw.read_bytes()
+    legacy = bytearray(b"CWS" + raw_bytes[3:8] + zlib.compress(raw_bytes[8:]))
+    legacy[4:8] = len(legacy).to_bytes(4, "little")
+    path = tmp_path / "legacy.swf"
+    path.write_bytes(legacy)
+
+    out = iio.mimread(path, "swf")
+    assert len(out) == 1
+    assert out[0].shape == (4, 6, 4)

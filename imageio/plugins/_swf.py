@@ -177,6 +177,10 @@ def get_type_and_len(bb):
     """bb should be 6 bytes at least
     Return (type, length, length_of_full_tag)
     """
+    # Short tags need 2 header bytes; long tags need 6.
+    if len(bb) < 2:
+        raise ValueError("Truncated SWF tag header.")
+
     # Init
     value = ""
 
@@ -194,6 +198,8 @@ def get_type_and_len(bb):
 
     # Long tag header?
     if L == 63:  # '111111'
+        if len(bb) < 6:
+            raise ValueError("Truncated SWF tag header.")
         value = ""
         for i in range(2, 6):
             b = bb[i : i + 1]  # becomes a single-byte bytes()
@@ -205,6 +211,43 @@ def get_type_and_len(bb):
 
     # Done
     return type, L, L2
+
+
+def zlib_decompress_bounded(data, max_length):
+    """Decompress zlib data and refuse output larger than max_length."""
+    if max_length < 0:
+        raise IOError("Invalid SWF decompressed size.")
+    decoder = zlib.decompressobj()
+    out = decoder.decompress(data, max_length + 1)
+    if len(out) > max_length or decoder.unconsumed_tail:
+        raise IOError("SWF zlib payload exceeds the declared size.")
+    out += decoder.flush()
+    if len(out) > max_length:
+        raise IOError("SWF zlib payload exceeds the declared size.")
+    return out
+
+
+def decompress_cws(bb):
+    """Return an uncompressed SWF buffer from a CWS file body.
+
+    The SWF FileLength field is the uncompressed size. Some writers,
+    including older ImageIO compressed output, stored the on-disk size
+    instead. In that case the header size is not a usable expansion cap,
+    so the decompressed body is limited relative to the compressed payload.
+    """
+    if len(bb) < 8:
+        raise IOError("Not a valid SWF file")
+    declared = int.from_bytes(bb[4:8], "little")
+    file_size = len(bb)
+    if declared >= 8 and declared != file_size:
+        max_length = declared - 8
+        body = zlib_decompress_bounded(bb[8:], max_length)
+        if len(body) != max_length:
+            raise IOError("Compressed SWF length does not match the header.")
+        return bb[:8] + body
+    max_length = max(file_size - 8, 1) * 1024
+    body = zlib_decompress_bounded(bb[8:], max_length)
+    return bb[:8] + body
 
 
 def signedint2bits(i, n=None):
@@ -644,8 +687,14 @@ def read_pixels(bb, i, tagType, L1):
         offset = 2 + 1 + 2 + 2  # all the info bits
         bb2 = bb[i : i + (L1 - offset)]
 
-        # Decompress and make numpy array
-        data = zlib.decompress(bb2)
+        # Decompress and make numpy array. Bound the output to the bitmap
+        # dimensions declared in the tag so a small payload cannot expand
+        # without limit.
+        if tagType == 20:
+            max_length = height * width * 3
+        else:
+            max_length = height * width * 4
+        data = zlib_decompress_bounded(bb2, max_length)
         a = np.frombuffer(data, dtype=np.uint8)
 
         # Set shape
@@ -835,8 +884,8 @@ def read_swf(filename):  # pragma: no cover
         if tmp.upper() == "FWS":
             pass  # ok
         elif tmp.upper() == "CWS":
-            # Decompress movie
-            bb = bb[:8] + zlib.decompress(bb[8:])
+            # Decompress movie with a bounded expansion.
+            bb = decompress_cws(bb)
         else:
             raise IOError("Not a valid SWF file: " + str(filename))
 
@@ -865,11 +914,14 @@ def read_swf(filename):  # pragma: no cover
             if not L2:
                 logger.warning("Invalid tag length, could not proceed")
                 break
+            if i + L2 > len(bb):
+                raise IOError("Truncated SWF tag.")
             # logger.warning(T, L2)
 
             # Read image if we can
             if T in [20, 36]:
-                im = read_pixels(bb, i + 6, T, L1)
+                header_len = L2 - L1
+                im = read_pixels(bb, i + header_len, T, L1)
                 if im is not None:
                     images.append(im)
             elif T in [6, 21, 35, 90]:
