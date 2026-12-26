@@ -125,7 +125,10 @@ def remove_bin(plugin_names=["all"]):
                 plgdir = op.join(rd, rsub)
                 try:
                     shutil.rmtree(plgdir)
-                except Exception:
+                except FileNotFoundError:
+                    if op.lexists(plgdir):
+                        not_removed.append(plgdir)
+                except OSError:
                     not_removed.append(plgdir)
     if not_removed:
         nrs = ",".join(not_removed)
