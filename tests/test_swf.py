@@ -207,7 +207,9 @@ def test_types(test_images, tmp_path):
 
 def _minimal_fws_header():
     # Compact FWS header: signature, version, length, empty RECT, fps, frames.
-    return b"FWS" + bytes([8]) + b"\x00\x00\x00\x00" + b"\x00" + b"\x00\x0c" + b"\x01\x00"
+    return (
+        b"FWS" + bytes([8]) + b"\x00\x00\x00\x00" + b"\x00" + b"\x00\x0c" + b"\x01\x00"
+    )
 
 
 def test_truncated_short_tag_raises(tmp_path):
