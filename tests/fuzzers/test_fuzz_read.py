@@ -26,6 +26,9 @@ def _instrument_imports():
 
 _fake_atheris = types.ModuleType("atheris")
 _fake_atheris.instrument_imports = _instrument_imports
+_fake_atheris.instrument_all = lambda: None
+_fake_atheris.Setup = lambda *args, **kwargs: None
+_fake_atheris.Fuzz = lambda: None
 _saved_atheris = sys.modules.get("atheris")
 sys.modules["atheris"] = _fake_atheris
 try:
@@ -109,3 +112,24 @@ def test_valid_png_is_read():
     image = fuzz_read.iio.imread(buffer.getvalue())
     assert image.shape == (8, 8)
     assert np.all(image == 0)
+
+
+def test_main_instruments_all_before_setup():
+    calls = []
+    with (
+        patch.object(
+            fuzz_read.atheris,
+            "instrument_all",
+            lambda: calls.append("instrument_all"),
+        ),
+        patch.object(
+            fuzz_read.atheris,
+            "Setup",
+            lambda *args, **kwargs: calls.append(
+                ("Setup", kwargs.get("enable_python_coverage"))
+            ),
+        ),
+        patch.object(fuzz_read.atheris, "Fuzz", lambda: calls.append("Fuzz")),
+    ):
+        fuzz_read.main()
+    assert calls == ["instrument_all", ("Setup", True), "Fuzz"]

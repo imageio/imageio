@@ -8,9 +8,9 @@ import struct
 import sys
 
 import atheris  # type: ignore
-from PIL import Image
 
 with atheris.instrument_imports():
+    from PIL import Image
     import imageio.v3 as iio
 
 
@@ -39,6 +39,9 @@ def TestOneInput(data):
 
 
 def main():
+    # instrument_imports covers the libraries imported above. instrument_all
+    # instruments TestOneInput and any modules that were already loaded.
+    atheris.instrument_all()
     atheris.Setup(sys.argv, TestOneInput, enable_python_coverage=True)
     atheris.Fuzz()
 
