@@ -104,4 +104,8 @@ def test_live_invalid_input_does_not_escape(data):
 def test_valid_png_is_read():
     buffer = BytesIO()
     Image.fromarray(np.zeros((8, 8), dtype=np.uint8)).save(buffer, format="PNG")
-    fuzz_read.TestOneInput(buffer.getvalue())
+    # Call imread directly: TestOneInput swallows read failures, so a valid
+    # PNG regression would otherwise leave this test green.
+    image = fuzz_read.iio.imread(buffer.getvalue())
+    assert image.shape == (8, 8)
+    assert np.all(image == 0)
