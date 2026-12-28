@@ -7,6 +7,7 @@ import imageio
 
 def setup(app):
     app.connect("source-read", rstjinja)
+    app.connect("autodoc-process-docstring", process_plugins_docstring)
 
 
 def rstjinja(app, docname, source):
@@ -55,3 +56,20 @@ def rstjinja(app, docname, source):
             src, {"example_plugin": example_plugin}
         )
         source[0] = rendered
+
+
+def process_plugins_docstring(app, what, name, obj, options, lines):
+    if what == "module" and name == "imageio.plugins":
+        i = 0
+        while i < len(lines):
+            if lines[i].strip() == ".. autosummary::":
+                lines[i:i] = [".. py:currentmodule:: None", ""]
+                i += 3
+                while i < len(lines) and (
+                    not lines[i].strip() or lines[i].startswith(" ")
+                ):
+                    i += 1
+                lines[i:i] = [".. py:currentmodule:: imageio", ""]
+                i += 2
+            else:
+                i += 1
