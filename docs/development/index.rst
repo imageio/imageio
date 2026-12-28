@@ -75,11 +75,6 @@ environment with the documentation dependencies installed::
     # Note: to rebuild the docs, execute this line again
     sphinx-build .\docs .\build
 
-GitHub CI and Read the Docs build the documentation with Python 3.14 and
-Sphinx 9.2 or later in the Sphinx 9 series. Contributors using Python 3.11 or
-3.12 can also build the documentation; the ``docs`` extra installs a compatible
-Sphinx 9 version for those Python versions.
-
 **Developing the PR**
 
 Next, you will have to add your modifications to the docs; remember to commit
