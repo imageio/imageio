@@ -99,7 +99,15 @@ itk = ["itk"]  # itk builds from source (expensive on CI).
 # Development and testing
 linting = ["black", "flake8"]
 test = ["pytest", "pytest-cov", "fsspec[github]"]
-docs = ["sphinx<6", "numpydoc", "pydata-sphinx-theme"]
+docs = [
+    "sphinx>=9.2,<10; python_version >= '3.13'",
+    "sphinx>=9.1.1,<9.2; python_version == '3.12'",
+    "sphinx>=9.0.4,<9.1; python_version < '3.12'",
+    "numpydoc>=1.11.0",
+    "pydata-sphinx-theme>=0.25.0",
+    "docutils>=0.23.2,<0.24; python_version >= '3.13'",
+    "docutils>=0.22.4,<0.23; python_version < '3.13'",
+]
 
 # Combined extras
 dev = [
@@ -136,17 +144,21 @@ full = [
     "flake8",
     "fsspec[github,http]",
     "imageio-ffmpeg",
-    "numpydoc",
+    "numpydoc>=1.11.0",
     "numpy>2",
     "pillow-heif",
     "pillow-jxl-plugin",
     "psutil",
     "pydicom",
-    "pydata-sphinx-theme",
+    "pydata-sphinx-theme>=0.25.0",
     "pytest",
     "pytest-cov",
     "rawpy",
-    "sphinx<6",
+    "sphinx>=9.2,<10; python_version >= '3.13'",
+    "sphinx>=9.1.1,<9.2; python_version == '3.12'",
+    "sphinx>=9.0.4,<9.1; python_version < '3.12'",
+    "docutils>=0.23.2,<0.24; python_version >= '3.13'",
+    "docutils>=0.22.4,<0.23; python_version < '3.13'",
     "tifffile",
 ]
 

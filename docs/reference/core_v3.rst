@@ -18,6 +18,8 @@ and performant access to all the features of a particular backend.
 API Overview
 ------------
 
+.. py:currentmodule:: None
+
 .. autosummary::
     :toctree: ../_autosummary/
 
@@ -27,6 +29,8 @@ API Overview
     imageio.v3.improps
     imageio.v3.immeta
     imageio.v3.imopen
+
+.. py:currentmodule:: imageio.v3
 
 .. _v3_basic_usage:
 

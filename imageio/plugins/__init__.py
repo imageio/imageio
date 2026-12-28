@@ -10,12 +10,16 @@ the relevant classes and their interaction are documented here:
 
 .. currentmodule:: imageio
 
+.. py:currentmodule:: None
+
 .. autosummary::
     :toctree: ../_autosummary
     :template: better_class.rst
 
     imageio.core.Format
     imageio.core.Request
+
+.. py:currentmodule:: imageio
 
 .. note::
     You can always check existing plugins if you want to see examples.
@@ -26,12 +30,16 @@ What methods to implement
 To implement a new plugin, create a new class that inherits from
 :class:`imageio.core.Format`. and implement the following functions:
 
+.. py:currentmodule:: None
+
 .. autosummary::
     :toctree: ../_autosummary
 
     imageio.core.Format.__init__
     imageio.core.Format._can_read
     imageio.core.Format._can_write
+
+.. py:currentmodule:: imageio
 
 Further, each format contains up to two nested classes; one for reading and
 one for writing. To support reading and/or writing, the respective classes
