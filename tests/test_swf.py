@@ -206,15 +206,12 @@ def test_types(test_images, tmp_path):
 
 
 def _minimal_fws_header():
-    # Compact FWS header: signature, version, length, empty RECT, fps, frames.
     return (
         b"FWS" + bytes([8]) + b"\x00\x00\x00\x00" + b"\x00" + b"\x00\x0c" + b"\x01\x00"
     )
 
 
 def test_truncated_short_tag_raises(tmp_path):
-    # A short tag whose payload is missing used to make the scanner seek
-    # backwards and never finish. The reader must fail instead.
     path = tmp_path / "truncated.swf"
     path.write_bytes(_minimal_fws_header() + b"\x41\x00")
 
@@ -229,7 +226,6 @@ def test_truncated_short_tag_raises(tmp_path):
 
 def test_short_showframe_without_end_tag(tmp_path):
     path = tmp_path / "short-show.swf"
-    # ShowFrame is type 1, length 0: header 0x40 0x00.
     path.write_bytes(_minimal_fws_header() + b"\x40\x00")
 
     assert iio.mimread(path, "swf") == []
@@ -258,7 +254,6 @@ def test_small_roundtrip_and_compressed_length(tmp_path):
 
 
 def test_legacy_compressed_length_still_reads(tmp_path):
-    # Older ImageIO compressed output stored the on-disk size in FileLength.
     import zlib
 
     frame = np.zeros((4, 6, 3), dtype=np.uint8)

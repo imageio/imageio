@@ -14,12 +14,6 @@ a flash player (such as the browser).
 SWF stores images in RGBA format. RGB or grayscale images are
 automatically converted. SWF does not support meta data.
 
-Truncated or otherwise malformed tag streams raise an error. Compressed
-movie bodies and lossless bitmap payloads are decompressed only up to a
-bounded size. When the SWF FileLength field holds the uncompressed size,
-that value is the movie-body limit. Older compressed files that stored the
-on-disk size instead are limited relative to the compressed payload.
-
 Parameters for reading
 ----------------------
 loop : bool
@@ -97,7 +91,7 @@ class SWFFormat(Format):
             if tmp == "FWS":
                 pass  # OK
             elif tmp == "CWS":
-                # Compressed, we need to decompress with a bounded expansion
+                # Compressed, we need to decompress
                 bb = _swf.decompress_cws(self._fp.read())
                 # Wrap up in a file object
                 self._fp = BytesIO(bb)
@@ -197,17 +191,13 @@ class SWFFormat(Format):
             Return (False, loc, size, T, L1) if any other tag.
             """
 
-            # Short tags use a 2-byte header; long tags use 6 bytes.
-            # Always consuming 6 bytes made a short tag's payload size
-            # negative, so the scanner seeked backwards and never finished.
+            # Get head
             head = self._fp_read(2)
             if not head:  # pragma: no cover
                 raise IndexError("Reached end of swf movie")
             if len(head) < 2:
                 raise RuntimeError("Truncated SWF tag header")
 
-            # The low 6 bits of the little-endian record header are the length.
-            # 63 means a long tag with a following 4-byte length.
             if (head[0] & 0x3F) == 0x3F:
                 extra = self._fp_read(4)
                 if len(extra) < 4:
@@ -276,7 +266,7 @@ class SWFFormat(Format):
                 self._fp = self._fp_real
                 self._fp.write(bb[:8])
                 self._fp.write(zlib.compress(bb[8:]))
-            # FileLength is the uncompressed size, including for CWS files.
+            # set size
             self._fp.seek(4)
             self._fp.write(_swf.int2uint32(sze))
             self._fp = None  # Disable
