@@ -748,12 +748,24 @@ class Blob(object):
             self.seek(0)
             compressed = self._f.read(self.used_size)
             self._f.seek(i)
+        if self.compression in (1, 2) and self.data_size > 4294967296:
+            raise RuntimeError("BSDF blob uncompressed size exceeds the limit.")
         if self.compression == 0:
             value = compressed
         elif self.compression == 1:
-            value = zlib.decompress(compressed)
+            decoder = zlib.decompressobj()
+            value = decoder.decompress(compressed, self.data_size + 1)
+            if len(value) != self.data_size or not decoder.eof:
+                raise RuntimeError(
+                    "BSDF zlib blob decompressed size does not match data_size."
+                )
         elif self.compression == 2:
-            value = bz2.decompress(compressed)
+            decoder = bz2.BZ2Decompressor()
+            value = decoder.decompress(compressed, self.data_size + 1)
+            if len(value) != self.data_size or not decoder.eof:
+                raise RuntimeError(
+                    "BSDF bz2 blob decompressed size does not match data_size."
+                )
         else:  # pragma: no cover
             raise RuntimeError("Invalid compression %i" % self.compression)
         return value

@@ -39,6 +39,10 @@ compression : int
     Note that some BSDF implementations may not support compression
     (e.g. JavaScript).
 
+When reading, zlib and bz2 blob payloads are decompressed up to the blob
+``data_size`` declared in the file. Decompression fails if the expanded
+payload does not match that size, or if ``data_size`` exceeds 4 GiB.
+
 """
 
 import numpy as np
@@ -142,6 +146,10 @@ class BsdfFormat(Format):
         files as they are read, but without support for "rewinding".
         Note that setting this to True when reading from HTTP, the whole file
         is read upon opening it (since lazy loading is not possible over HTTP).
+
+    When reading, zlib and bz2 blob payloads are decompressed up to the blob
+    ``data_size`` declared in the file. Decompression fails if the expanded
+    payload does not match that size, or if ``data_size`` exceeds 4 GiB.
 
     Parameters for saving
     ---------------------

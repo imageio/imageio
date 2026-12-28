@@ -6,6 +6,7 @@ from pytest import raises
 from imageio import core
 
 import imageio.v2 as iio
+import imageio.v3 as iio3
 from imageio.plugins import _bsdf as bsdf
 
 import pytest
@@ -198,3 +199,46 @@ def test_from_url(test_images):
     # No rewinding, because we read in streaming mode
     with raises(IndexError):
         r.get_data(9)
+
+
+def _patch_blob_data_size(file_bytes, data_size):
+    blob = bytearray(file_bytes)
+    marker = blob.find(b"datab")
+    data_size_offset = marker + 5 + 9 + 9 + 1
+    blob[data_size_offset : data_size_offset + 8] = int(data_size).to_bytes(8, "little")
+    return bytes(blob)
+
+
+@xfail_big_endian
+@pytest.mark.parametrize("compression", [1, 2])
+def test_v3_roundtrip_zlib_and_bz2(tmp_path, compression):
+    image = np.arange(4 * 5 * 3, dtype=np.uint8).reshape(4, 5, 3)
+    path = tmp_path / "roundtrip.bsdf"
+    iio3.imwrite(path, image, compression=compression)
+    assert np.array_equal(iio3.imread(path), image)
+
+
+@xfail_big_endian
+@pytest.mark.parametrize("compression", [1, 2])
+def test_v3_imread_bounds_decompression_without_bsdf_extension(tmp_path, compression):
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+    path = tmp_path / "payload.bin"
+    iio3.imwrite(path, image, extension=".bsdf", compression=compression)
+    assert np.array_equal(iio3.imread(path), image)
+
+    bomb = _patch_blob_data_size(path.read_bytes(), 16)
+    path.write_bytes(bomb)
+    with raises(RuntimeError):
+        iio3.imread(path)
+
+
+@xfail_big_endian
+@pytest.mark.parametrize("compression", [1, 2])
+@pytest.mark.parametrize("random_access", [True, False])
+def test_declared_data_size_over_limit_raises(tmp_path, compression, random_access):
+    image = np.zeros((4, 5, 3), dtype=np.uint8)
+    path = tmp_path / "huge-declared.bsdf"
+    iio3.imwrite(path, image, compression=compression)
+    path.write_bytes(_patch_blob_data_size(path.read_bytes(), 4294967297))
+    with raises(RuntimeError):
+        iio3.imread(path, random_access=random_access)
