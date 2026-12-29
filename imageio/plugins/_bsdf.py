@@ -31,6 +31,7 @@ import re
 import struct
 import sys
 import types
+import warnings
 import zlib
 from io import BytesIO
 
@@ -748,8 +749,6 @@ class Blob(object):
             self.seek(0)
             compressed = self._f.read(self.used_size)
             self._f.seek(i)
-        if self.compression in (1, 2) and self.data_size > 4294967296:
-            raise RuntimeError("BSDF blob uncompressed size exceeds the limit.")
         if self.compression == 0:
             value = compressed
         elif self.compression == 1:
@@ -768,6 +767,12 @@ class Blob(object):
                 )
         else:  # pragma: no cover
             raise RuntimeError("Invalid compression %i" % self.compression)
+        if self.compression in (1, 2) and len(value) > 4294967296:
+            warnings.warn(
+                "BSDF blob decompressed size exceeds 4 GiB.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
         return value
 
     def update_checksum(self):

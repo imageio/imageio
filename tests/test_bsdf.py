@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pytest import raises
+from pytest import raises, warns
 from imageio import core
 
 import imageio.v2 as iio
@@ -235,10 +235,51 @@ def test_v3_imread_bounds_decompression_without_bsdf_extension(tmp_path, compres
 @xfail_big_endian
 @pytest.mark.parametrize("compression", [1, 2])
 @pytest.mark.parametrize("random_access", [True, False])
-def test_declared_data_size_over_limit_raises(tmp_path, compression, random_access):
+def test_declared_data_size_over_limit_does_not_preempt_decompress(
+    tmp_path, compression, random_access
+):
     image = np.zeros((4, 5, 3), dtype=np.uint8)
     path = tmp_path / "huge-declared.bsdf"
     iio3.imwrite(path, image, compression=compression)
     path.write_bytes(_patch_blob_data_size(path.read_bytes(), 4294967297))
-    with raises(RuntimeError):
+    with raises(RuntimeError, match="does not match data_size"):
         iio3.imread(path, random_access=random_access)
+
+
+class _Sized:
+    def __init__(self, n):
+        self._n = n
+
+    def __len__(self):
+        return self._n
+
+
+@xfail_big_endian
+@pytest.mark.parametrize("compression", [1, 2])
+def test_large_decompressed_blob_warns(compression, monkeypatch):
+    payload = b"x" * 8
+    blob = bsdf.Blob(payload, compression=compression)
+    blob.data_size = 4294967297
+    huge = _Sized(4294967297)
+
+    if compression == 1:
+
+        class _Decoder:
+            eof = True
+
+            def decompress(self, data, max_length):
+                return huge
+
+        monkeypatch.setattr(bsdf.zlib, "decompressobj", lambda: _Decoder())
+    else:
+
+        class _Decoder:
+            eof = True
+
+            def decompress(self, data, max_length):
+                return huge
+
+        monkeypatch.setattr(bsdf.bz2, "BZ2Decompressor", _Decoder)
+
+    with warns(RuntimeWarning, match="exceeds 4 GiB"):
+        blob.get_bytes()
