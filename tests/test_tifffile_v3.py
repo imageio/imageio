@@ -114,6 +114,24 @@ def test_planarconfig(tmp_path):
             )
 
 
+@pytest.mark.parametrize("n_pages", [3, 4])
+@pytest.mark.parametrize("photometric", ["minisblack", "miniswhite"])
+def test_explicit_grayscale_photometric_writes_one_page_per_slice(
+    tmp_path, n_pages, photometric
+):
+    filename = tmp_path / "grayscale_stack.tiff"
+    stack = np.arange(n_pages * 11 * 13, dtype=np.uint16).reshape(n_pages, 11, 13)
+
+    iio.imwrite(filename, stack, photometric=photometric)
+
+    with tifffile.TiffFile(filename) as tif:
+        assert len(tif.pages) == n_pages
+        for page, expected in zip(tif.pages, stack):
+            assert page.samplesperpixel == 1
+            assert page.photometric.name.lower() == photometric
+            np.testing.assert_array_equal(page.asarray(), expected)
+
+
 def test_metadata_reading(test_images):
     filename = test_images / "multipage_rgb.tif"
 
