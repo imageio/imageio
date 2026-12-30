@@ -1,4 +1,14 @@
-from typing import Any, Dict, Iterator, List, Literal, Optional, Union, overload
+from typing import (
+    Any,
+    Dict,
+    Iterator,
+    List,
+    Literal,
+    Optional,
+    Type,
+    Union,
+    overload,
+)
 
 import numpy as np
 
@@ -25,7 +35,7 @@ def imiter(
 ) -> Iterator[np.ndarray]: ...
 @overload
 def imwrite(
-    uri: Literal["<bytes>"],
+    uri: Union[Literal["<bytes>"], Type[bytes]],
     image: Union[ArrayLike, List[ArrayLike]],
     *,
     plugin: str = None,

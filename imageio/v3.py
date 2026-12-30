@@ -131,8 +131,9 @@ def imwrite(uri, image, *, plugin=None, extension=None, format_hint=None, **kwar
     Returns
     -------
     encoded_image : None or Bytes
-        Returns ``None`` in all cases, except when ``uri`` is set to ``<bytes>``.
-        In this case it returns the encoded ndimage as a bytes string.
+        Returns ``None`` in all cases, except when ``uri`` is set to
+        ``<bytes>`` or to the ``bytes`` type itself. In this case it
+        returns the encoded ndimage as a bytes string.
 
     """
 

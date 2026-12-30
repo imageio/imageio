@@ -33,7 +33,9 @@ def imopen(
     ----------
     uri : str or pathlib.Path or bytes or file or Request
         The :doc:`ImageResource <../../user_guide/requests>` to load the
-        image from.
+        image from. When writing (``io_mode="w"``), the ``bytes`` type
+        itself may be passed instead of ``"<bytes>"`` to get the encoded
+        image back as a bytes string.
     io_mode : str
         The mode in which the file is opened. Possible values are::
 
@@ -112,7 +114,7 @@ def imopen(
     else:
         request = Request(uri, io_mode, format_hint=format_hint, extension=extension)
 
-    source = "<bytes>" if isinstance(uri, bytes) else uri
+    source = "<bytes>" if isinstance(uri, bytes) or uri is bytes else uri
 
     # fast-path based on plugin
     # (except in legacy mode)
@@ -176,7 +178,9 @@ def imopen(
                 return plugin_instance
         else:
             resource = (
-                "<bytes>" if isinstance(request.raw_uri, bytes) else request.raw_uri
+                "<bytes>"
+                if isinstance(request.raw_uri, bytes) or request.raw_uri is bytes
+                else request.raw_uri
             )
             warnings.warn(f"`{resource}` can not be opened as a `{format_hint}` file.")
 
