@@ -215,18 +215,18 @@ class TifffilePlugin(PluginV3):
         create new series unless ``contiguous=True`` is used, in which case the
         call to write will append to the current series.
 
-        When ``photometric`` is omitted, ImageIO sets defaults for common RGB
-        layouts so tifffile does not emit deprecation warnings about ambiguous
-        channel-axis interpretation:
+        When ``photometric`` / ``planarconfig`` are omitted, ImageIO sets
+        defaults for common RGB layouts so tifffile does not emit deprecation
+        warnings about ambiguous channel-axis interpretation:
 
         - channel-last arrays (shape ``(..., 3)`` or ``(..., 4)``):
           ``photometric="rgb"``
         - channel-first arrays (shape ``(3, ...)`` or ``(4, ...)`` on the
           third-to-last axis): ``photometric="rgb"`` and
-          ``planarconfig="separate"`` if no planar configuration was supplied.
+          ``planarconfig="separate"``
 
-        When ``photometric`` is set to a color space, tifffile determines the
-        layout from that value and any ``planarconfig`` supplied by the caller.
+        When ``photometric`` is set, tifffile determines the layout from that
+        value and any ``planarconfig`` supplied by the caller.
         """
 
         if not is_batch:
