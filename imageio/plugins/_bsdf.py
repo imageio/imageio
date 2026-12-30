@@ -750,8 +750,9 @@ class Blob(object):
             compressed = self._f.read(self.used_size)
             self._f.seek(i)
         if self.compression in (1, 2) and self.data_size > 4294967296:
+            data_size_gb = self.data_size / 1e9
             warnings.warn(
-                "BSDF blob decompressed size exceeds 4 GiB.",
+                f"You are decompressing a large image. The final size will be around {data_size_gb} GB.",
                 RuntimeWarning,
                 stacklevel=2,
             )

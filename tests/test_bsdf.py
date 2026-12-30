@@ -242,7 +242,7 @@ def test_declared_data_size_over_limit_does_not_preempt_decompress(
     path = tmp_path / "huge-declared.bsdf"
     iio3.imwrite(path, image, compression=compression)
     path.write_bytes(_patch_blob_data_size(path.read_bytes(), 4294967297))
-    with warns(RuntimeWarning, match="exceeds 4 GiB"):
+    with warns(RuntimeWarning, match="final size will be around"):
         with raises(RuntimeError, match="does not match data_size"):
             iio3.imread(path, random_access=random_access)
 
@@ -269,6 +269,9 @@ def test_large_declared_blob_warns_before_decompress(compression, monkeypatch):
 
         monkeypatch.setattr(bsdf.bz2, "BZ2Decompressor", _Decoder)
 
-    with warns(RuntimeWarning, match="exceeds 4 GiB"):
+    with warns(
+        RuntimeWarning,
+        match=r"You are decompressing a large image\. The final size will be around .+ GB\.",
+    ):
         with raises(RuntimeError, match="decompressor called"):
             blob.get_bytes()
