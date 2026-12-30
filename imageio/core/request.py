@@ -208,7 +208,9 @@ class Request(object):
     Parameters
     ----------
     uri : {str, bytes, file}
-        The resource to load the image from.
+        The resource to load the image from. When writing, the ``bytes``
+        type itself may be passed as an alias for ``"<bytes>"`` to get the
+        encoded image back as a bytes string.
     mode : str
         The first character is "r" or "w", indicating a read or write
         request. The second character is used to indicate the kind of data:
@@ -320,6 +322,14 @@ class Request(object):
                 self._uri_type = URI_FILENAME
                 self._filename = uri
 
+        elif uri is bytes and is_write_request:
+            # The `bytes` type is an alias for RETURN_BYTES ("<bytes>"):
+            # writing to it returns the encoded image as a bytes string.
+            # Normalize raw_uri so downstream checks (e.g. in plugins)
+            # see the same value as for the "<bytes>" spelling.
+            self.raw_uri = RETURN_BYTES
+            self._uri_type = URI_BYTES
+            self._filename = RETURN_BYTES
         elif isinstance(uri, memoryview) and is_read_request:
             self._uri_type = URI_BYTES
             self._filename = "<bytes>"

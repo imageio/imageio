@@ -49,6 +49,22 @@ Simply pass them into ImageIO the same way you would pass a URI::
     img = iio.imread(file_handle)
 
 
+Writing to Bytes
+----------------
+
+When writing, you can ask ImageIO to return the encoded image as a
+``bytes`` string instead of writing it to a file. Pass the ``bytes``
+type itself (or, equivalently, the special target ``"<bytes>"``) as the
+resource and specify the desired format via ``extension``::
+
+    encoded = iio.imwrite(bytes, img, extension=".png")
+    # equivalent: encoded = iio.imwrite("<bytes>", img, extension=".png")
+
+This is write-only: passing the ``bytes`` type when reading is an error.
+To read encoded data that you already hold in memory, pass the ``bytes``
+object itself, e.g. ``iio.imread(encoded)``.
+
+
 Standard Images
 ---------------
 

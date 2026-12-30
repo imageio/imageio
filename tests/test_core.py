@@ -299,6 +299,36 @@ def test_request_save_sources(test_images, tmp_path):
         assert res == bytes
 
 
+def test_request_bytes_type_is_write_target():
+    """The `bytes` type is an alias for "<bytes>" when writing (#790)."""
+    # Request-level: same uri type/filename/raw_uri as the "<bytes>" spelling
+    R = Request(bytes, "wi", extension=".png")
+    assert R._uri_type == core.request.URI_BYTES
+    assert R.filename == iio.RETURN_BYTES
+    assert R.raw_uri == iio.RETURN_BYTES
+    assert R.extension == ".png"
+
+    # Data written through the request comes back via get_result()
+    R.get_file().write(b"encoded-image")
+    R.finish()
+    assert R.get_result() == b"encoded-image"
+
+    # Reading from the bytes type makes no sense and stays an error
+    raises(IOError, Request, bytes, "ri")
+
+
+def test_imwrite_to_bytes_type():
+    """iio.imwrite(bytes, ...) returns the encoded image (#790)."""
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    encoded = iio.v3.imwrite(bytes, image, plugin="pillow", extension=".png")
+    assert isinstance(encoded, bytes)
+    # identical to the "<bytes>" spelling, and round-trips
+    assert encoded == iio.v3.imwrite(
+        "<bytes>", image, plugin="pillow", extension=".png"
+    )
+    np.testing.assert_array_equal(iio.v3.imread(encoded), image)
+
+
 def test_request_seekable_file_object():
     SeekableFileObject = imageio.core.request.SeekableFileObject
     data = bytes([int(random.uniform(0, 255)) for i in range(100)])

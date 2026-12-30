@@ -2,7 +2,7 @@
 # imageio is distributed under the terms of the (new) BSD License.
 
 from collections.abc import Sequence
-from typing import Dict, Literal, Union, List, overload
+from typing import Dict, Literal, Type, Union, List, overload
 
 import numpy as np
 
@@ -26,14 +26,17 @@ def get_writer(
 def imread(uri: ImageResource, format: str | None = ..., **kwargs) -> Array: ...
 @overload
 def imwrite(
-    uri: Literal["<bytes>"], im: ArrayLike, format: str | None = ..., **kwargs
+    uri: Union[Literal["<bytes>"], Type[bytes]],
+    im: ArrayLike,
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes: ...
 @overload
 def imwrite(
     uri: ImageResource, im: ArrayLike, format: str | None = ..., **kwargs
 ) -> None: ...
 def imwrite(
-    uri: ImageResource | Literal["<bytes>"],
+    uri: ImageResource | Literal["<bytes>"] | Type[bytes],
     im: ArrayLike,
     format: str | None = ...,
     **kwargs,
@@ -43,7 +46,7 @@ def mimread(
 ) -> List[Array]: ...
 @overload
 def mimwrite(
-    uri: Literal["<bytes>"],
+    uri: Union[Literal["<bytes>"], Type[bytes]],
     ims: Sequence[ArrayLike],
     format: str | None = ...,
     **kwargs,
@@ -53,7 +56,7 @@ def mimwrite(
     uri: ImageResource, ims: Sequence[ArrayLike], format: str | None = ..., **kwargs
 ) -> None: ...
 def mimwrite(
-    uri: ImageResource | Literal["<bytes>"],
+    uri: ImageResource | Literal["<bytes>"] | Type[bytes],
     ims: Sequence[ArrayLike],
     format: str | None = ...,
     **kwargs,
@@ -61,14 +64,17 @@ def mimwrite(
 def volread(uri: ImageResource, format: str | None = ..., **kwargs) -> Array: ...
 @overload
 def volwrite(
-    uri: Literal["<bytes>"], im: ArrayLike, format: str | None = ..., **kwargs
+    uri: Union[Literal["<bytes>"], Type[bytes]],
+    im: ArrayLike,
+    format: str | None = ...,
+    **kwargs,
 ) -> bytes: ...
 @overload
 def volwrite(
     uri: ImageResource, im: ArrayLike, format: str | None = ..., **kwargs
 ) -> None: ...
 def volwrite(
-    uri: ImageResource | Literal["<bytes>"],
+    uri: ImageResource | Literal["<bytes>"] | Type[bytes],
     im: ArrayLike,
     format: str | None = ...,
     **kwargs,
@@ -81,7 +87,7 @@ def mvolread(
 ) -> List[Array]: ...
 @overload
 def mvolwrite(
-    uri: Literal["<bytes>"],
+    uri: Union[Literal["<bytes>"], Type[bytes]],
     ims: Sequence[ArrayLike],
     format: str | None = None,
     **kwargs,
@@ -91,7 +97,7 @@ def mvolwrite(
     uri: ImageResource, ims: Sequence[ArrayLike], format: str | None = None, **kwargs
 ) -> None: ...
 def mvolwrite(
-    uri: ImageResource | Literal["<bytes>"],
+    uri: ImageResource | Literal["<bytes>"] | Type[bytes],
     ims: Sequence[ArrayLike],
     format: str | None = ...,
     **kwargs,
