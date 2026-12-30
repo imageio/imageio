@@ -718,3 +718,19 @@ def test_read_path_with_caret(test_images, tmp_path):
     shutil.copy(test_images / "cockatoo.mp4", tmp_path / "^cockatoo.mp4")
     video = iio3.imopen(tmp_path / "^cockatoo.mp4", "r", plugin="FFMPEG")
     assert video.metadata() is not None
+
+
+@pytest.mark.parametrize("fps", [5, 60])
+def test_random_access_with_fps(tmp_path, fps):
+    # frame i has brightness i, so that frames can be told apart
+    frames = [np.full((64, 64, 3), i, np.uint8) for i in range(0, 250, 2)]
+    path = tmp_path / "test.mp4"
+    iio.mimwrite(path, frames, format="FFMPEG", fps=25)
+
+    with iio.get_reader(path, format="FFMPEG", fps=fps) as reader:
+        expected = [frame for frame in reader]
+    last = len(expected) - 1
+
+    with iio.get_reader(path, format="FFMPEG", fps=fps) as reader:
+        for index in [last, 7, last - 3, 1]:
+            np.testing.assert_array_equal(reader.get_data(index), expected[index])
