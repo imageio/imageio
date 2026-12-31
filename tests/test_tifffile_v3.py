@@ -114,6 +114,24 @@ def test_planarconfig(tmp_path):
             )
 
 
+@pytest.mark.parametrize("photometric", ["minisblack", "miniswhite"])
+def test_grayscale_photometric_keeps_pages(tmp_path, photometric):
+    """An explicit grayscale photometric wins over the RGB defaults inferred from shape.
+
+    A (3, H, W) stack written with a grayscale photometric used to pick up
+    ``planarconfig="separate"`` from the shape alone, so tifffile stored the three
+    frames as three samples of one page instead of as three pages (#1319).
+    """
+    filename = tmp_path / "stack.tiff"
+    stack = np.arange(3 * 11 * 13, dtype=np.uint16).reshape(3, 11, 13)
+
+    iio.imwrite(filename, stack, photometric=photometric)
+
+    with tifffile.TiffFile(filename) as tif:
+        assert len(tif.pages) == 3
+        assert all(page.samplesperpixel == 1 for page in tif.pages)
+
+
 def test_metadata_reading(test_images):
     filename = test_images / "multipage_rgb.tif"
 

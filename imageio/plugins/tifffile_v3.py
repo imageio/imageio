@@ -85,6 +85,22 @@ def _get_resolution(page: tifffile.TiffPage) -> Dict[str, Any]:
     return metadata
 
 
+def _is_grayscale_photometric(photometric: Any) -> bool:
+    """Whether the caller explicitly asked for a grayscale photometric interpretation.
+
+    A grayscale photometric means the leading axes of a stack are pages or depth, not
+    color samples, so the RGB defaults in ``write`` must not be applied.
+    """
+    if photometric is None:
+        return False
+    if isinstance(photometric, bytes):
+        photometric = photometric.decode()
+    if isinstance(photometric, int):
+        # TIFF.PHOTOMETRIC: 0 is MINISWHITE, 1 is MINISBLACK.
+        return photometric in (0, 1)
+    return str(photometric).lower() in ("minisblack", "miniswhite")
+
+
 class TifffilePlugin(PluginV3):
     """Support for tifffile as backend.
 
@@ -224,6 +240,10 @@ class TifffilePlugin(PluginV3):
         - channel-first arrays (shape ``(3, ...)`` or ``(4, ...)`` on the
           third-to-last axis): ``photometric="rgb"`` and
           ``planarconfig="separate"``
+
+        Passing ``photometric="minisblack"`` or ``photometric="miniswhite"``
+        explicitly disables both defaults, so a stack such as ``(3, H, W)`` is
+        written as three grayscale pages rather than one page with three samples.
         """
 
         if not is_batch:
@@ -232,11 +252,12 @@ class TifffilePlugin(PluginV3):
         for image in ndimage:
             write_kwargs = dict(kwargs)
             arr = np.asarray(image)
-            if arr.ndim >= 3 and arr.shape[-1] in (3, 4):
-                write_kwargs.setdefault("photometric", "rgb")
-            elif arr.ndim >= 3 and arr.shape[-3] in (3, 4):
-                write_kwargs.setdefault("photometric", "rgb")
-                write_kwargs.setdefault("planarconfig", "separate")
+            if not _is_grayscale_photometric(write_kwargs.get("photometric")):
+                if arr.ndim >= 3 and arr.shape[-1] in (3, 4):
+                    write_kwargs.setdefault("photometric", "rgb")
+                elif arr.ndim >= 3 and arr.shape[-3] in (3, 4):
+                    write_kwargs.setdefault("photometric", "rgb")
+                    write_kwargs.setdefault("planarconfig", "separate")
             self._fh.write(image, **write_kwargs)
 
         if self._request._uri_type == URI_BYTES:
