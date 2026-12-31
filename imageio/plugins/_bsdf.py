@@ -322,8 +322,12 @@ class BsdfSerializer(object):
                 )
                 raise TypeError(t % value.__class__.__name__)
 
-    def _decode(self, f):
+    def _decode(self, f, _depth=0):
         """Main decoder function."""
+        if _depth > 200:
+            raise RuntimeError(
+                "Parse error: BSDF structure nested too deeply"
+            )
 
         # Get value
         char = f.read(1)
@@ -368,19 +372,19 @@ class BsdfSerializer(object):
                     value = ListStream(n if closed else "r")
                     value._activate(f, self._encode, self._decode)  # noqa
                 elif closed:
-                    value = [self._decode(f) for i in range(n)]
+                    value = [self._decode(f, _depth + 1) for i in range(n)]
                 else:
                     value = []
                     try:
                         while True:
-                            value.append(self._decode(f))
+                            value.append(self._decode(f, _depth + 1))
                     except EOFError:
                         pass
             else:
                 # Normal
                 if n == 253:
                     n = strunpack("<Q", f.read(8))[0]  # noqa
-                value = [self._decode(f) for i in range(n)]
+                value = [self._decode(f, _depth + 1) for i in range(n)]
         elif c == b"m":
             value = dict()
             n = strunpack("<B", f.read(1))[0]
@@ -392,7 +396,7 @@ class BsdfSerializer(object):
                     n_name = strunpack("<Q", f.read(8))[0]  # noqa
                 assert n_name > 0
                 name = f.read(n_name).decode("UTF-8")
-                value[name] = self._decode(f)
+                value[name] = self._decode(f, _depth + 1)
         elif c == b"b":
             if self._lazy_blob:
                 value = Blob((f, True))
@@ -669,6 +673,11 @@ class Blob(object):
         data_size = strunpack("<B", f.read(1))[0]
         if data_size == 253:
             data_size = strunpack("<Q", f.read(8))[0]  # noqa
+        if allocated_size < used_size:
+            raise ValueError(
+                "Invalid BSDF blob: allocated size %d is smaller "
+                "than used size %d" % (allocated_size, used_size)
+            )
         # Compression and checksum
         compression = strunpack("<B", f.read(1))[0]
         has_checksum = strunpack("<B", f.read(1))[0]

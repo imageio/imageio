@@ -275,3 +275,29 @@ def test_large_declared_blob_warns_before_decompress(compression, monkeypatch):
     ):
         with raises(RuntimeError, match="decompressor called"):
             blob.get_bytes()
+
+
+def test_bsdf_blob_allocated_smaller_than_used():
+    # A blob header that allocates less space than it uses is
+    # malformed. Reading it used to consume the following items
+    # (read() with a negative length reads to EOF on the
+    # non-seekable path) instead of reporting the problem.
+    encoded = bytearray(bsdf.encode([b"hello world hello", 42], extensions=[]))
+    blob_at = encoded.index(b"b")
+    encoded[blob_at + 1] = 5  # allocated_size, used_size stays 17
+    with raises(ValueError, match="allocated size"):
+        bsdf.decode(bytes(encoded), extensions=[])
+
+
+def test_bsdf_deeply_nested_structure():
+    # Deeply nested lists/dicts used to hit Python's recursion
+    # limit and raise RecursionError; report it as a parse error.
+    data = b"BSDF" + bytes([2, 1]) + b"l\x01" * 2000 + b"v"
+    with raises(RuntimeError, match="nested too deeply"):
+        bsdf.decode(data, extensions=[])
+    # Reasonable nesting still decodes.
+    data = b"BSDF" + bytes([2, 1]) + b"l\x01" * 50 + b"v"
+    value = bsdf.decode(data, extensions=[])
+    for _ in range(50):
+        value = value[0]
+    assert value is None
