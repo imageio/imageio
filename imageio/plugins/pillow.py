@@ -70,6 +70,13 @@ def _exif_orientation_transform(orientation: int, mode: str) -> Callable:
     return EXIF_ORIENTATION.get(orientation, lambda x: x)
 
 
+def _palette_mode(image: Image.Image) -> str:
+    # PNG stores transparency in a separate tRNS chunk, even for an RGB palette.
+    if image.format == "PNG" and "transparency" in image.info:
+        return "RGBA"
+    return image.palette.mode
+
+
 class PillowPlugin(PluginV3):
     def __init__(self, request: Request) -> None:
         """Instantiate a new Pillow Plugin Object
@@ -314,7 +321,7 @@ class PillowPlugin(PluginV3):
         elif image.mode == "P":
             # adjust for pillow9 changes
             # see: https://github.com/python-pillow/Pillow/issues/5929
-            image = image.convert(image.palette.mode)
+            image = image.convert(_palette_mode(image))
         elif image.format == "PNG" and image.mode == "I":
             major, minor, patch = pillow_version()
 
@@ -608,8 +615,7 @@ class PillowPlugin(PluginV3):
             self._image.seek(index)
 
         if self._image.mode == "P":
-            # mode of palette images is determined by their palette
-            mode = self._image.palette.mode
+            mode = _palette_mode(self._image)
         else:
             mode = self._image.mode
 

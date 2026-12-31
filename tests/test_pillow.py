@@ -16,6 +16,38 @@ from PIL import Image, ImageSequence, ImageOps, __version__  # type: ignore
 PILLOW_VERSION = packaging.version.parse(__version__).release
 
 
+def test_paletted_png_opaque(tmp_path):
+    path = tmp_path / "opaque.png"
+    image = Image.new("P", (1, 1))
+    image.putpalette([255, 0, 0])
+    image.save(path)
+
+    data = iio.imread(path, plugin="pillow")
+    np.testing.assert_array_equal(data, [[[255, 0, 0]]])
+    assert iio.improps(path, plugin="pillow").shape == data.shape
+
+
+@pytest.mark.parametrize(
+    "transparency, alpha", [(0, [0, 255]), (bytes([64, 128]), [64, 128])]
+)
+def test_paletted_png_transparency(tmp_path, transparency, alpha):
+    path = tmp_path / "palette.png"
+    image = Image.new("P", (2, 1))
+    image.putpalette([255, 0, 0, 0, 255, 0])
+    image.putdata([0, 1])
+    image.save(path, transparency=transparency)
+
+    data = iio.imread(path, plugin="pillow")
+    assert data.shape == (1, 2, 4)
+    np.testing.assert_array_equal(data[0, :, 3], alpha)
+    assert iio.improps(path, plugin="pillow").shape == data.shape
+    np.testing.assert_array_equal(data[:, :, :3], [[[255, 0, 0], [0, 255, 0]]])
+    if transparency == 0:
+        rgb = iio.imread(path, plugin="pillow", mode="RGB")
+        np.testing.assert_array_equal(data[:, :, :3], rgb)
+    np.testing.assert_array_equal(iio.imread(path, plugin="pillow", mode="P"), [[0, 1]])
+
+
 @pytest.mark.parametrize(
     "im_npy,im_out,im_comp",
     [
