@@ -81,7 +81,7 @@ copyright = "2014-2026, imageio contributors"
 # built documents.
 #
 # The short X.Y version.
-version = imageio.__version__[:3]
+version = ".".join(imageio.__version__.split(".")[:2])
 # The full version, including alpha/beta/rc tags.
 release = imageio.__version__
 
