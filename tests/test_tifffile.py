@@ -2,7 +2,11 @@
 
 import datetime
 import io
+import lzma
+import struct
+import tracemalloc
 import warnings
+import zlib
 from copy import deepcopy
 
 import numpy as np
@@ -367,3 +371,89 @@ def test_compression(tmp_path):
         # this should be tifffile.COMPRESSION.NONE
         # but that isn't supported by tifffile on python 3.7
         assert file.pages[0].compression == 1
+
+
+def _encode_lzw_zeros(repeats):
+    # uses 9 bit codes only; every repeat decodes to 32131 zero bytes
+    codes = ([256, 0] + list(range(258, 510))) * repeats + [257]
+    bits = "".join(f"{code:09b}" for code in codes)
+    bits += "0" * (-len(bits) % 8)
+    return int(bits, 2).to_bytes(len(bits) // 8, "big")
+
+
+@pytest.mark.parametrize("tiled", [False, True])
+@pytest.mark.parametrize(
+    "compression, encode",
+    [
+        (5, lambda size: _encode_lzw_zeros(size // 32131 + 1)),
+        (8, lambda size: zlib.compress(bytes(size))),
+        (32946, lambda size: zlib.compress(bytes(size))),
+        (34925, lambda size: lzma.compress(bytes(size))),
+    ],
+)
+def test_bundled_bounds_decompression(compression, encode, tiled):
+    # the bundled tifffile is used when tifffile is not installed
+    from imageio.plugins import _tifffile
+
+    # a 16x16 uint8 image whose only strip or tile decodes to 32 MiB
+    data = encode(2**25)
+    data += b"\0" * (len(data) % 2)
+    tags = [(256, 16), (257, 16), (258, 8), (259, compression), (262, 1)]
+    if tiled:
+        tags += [(277, 1), (322, 16), (323, 16), (324, 8), (325, len(data))]
+    else:
+        tags += [(273, 8), (277, 1), (278, 16), (279, len(data))]
+    file = struct.pack("<2sHI", b"II", 42, 8 + len(data)) + data
+    file += struct.pack("<H", len(tags))
+    file += b"".join(struct.pack("<HHII", tag, 4, 1, value) for tag, value in tags)
+    file += bytes(4)
+
+    tracemalloc.start()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with _tifffile.TiffFile(io.BytesIO(file)) as tif:
+                image = tif.asarray()
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert np.array_equal(image, np.zeros((16, 16), np.uint8))
+    # the LZMA decoder itself needs 8 MiB
+    assert peak < 2**24
+
+
+def test_bundled_bounds_decompression_without_samples():
+    # SamplesPerPixel is 0, so a row of the tile has no data
+    from imageio.plugins import _tifffile
+
+    data = zlib.compress(bytes(2**25))
+    data += b"\0" * (len(data) % 2)
+    tags = [(256, 1), (257, 1), (258, 8), (259, 8), (262, 1)]
+    tags += [(277, 0), (322, 16), (323, 16), (324, 8), (325, len(data))]
+    file = struct.pack("<2sHI", b"II", 42, 8 + len(data)) + data
+    file += struct.pack("<H", len(tags))
+    file += b"".join(struct.pack("<HHII", tag, 4, 1, value) for tag, value in tags)
+    file += bytes(4)
+
+    tracemalloc.start()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            with _tifffile.TiffFile(io.BytesIO(file)) as tif:
+                tif.asarray()
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 2**24
+
+
+def test_bundled_rejects_truncated_deflate():
+    from imageio.plugins import _tifffile
+
+    encoded = zlib.compress(bytes(range(256)))
+    assert _tifffile.decode_deflate(encoded, 1000) == bytes(range(256))
+    assert _tifffile.decode_deflate(encoded, 10) == bytes(range(10))
+    with pytest.raises(zlib.error):
+        _tifffile.decode_deflate(encoded[:-10], 1000)

@@ -3658,6 +3658,24 @@ class TiffPage(object):
                 ):
                     return unpack_ints(x, typecode, bitspersample, runlen)
 
+            if self.compression in (5, 8, 32946, 34925):  # LZW, DEFLATE, LZMA
+                # Limit the output to the size of a segment plus one row. The
+                # extra row keeps segments that are too large detectable.
+                # runlen is 0 if SamplesPerPixel is 0, but zlib takes a limit of 0
+                # as no limit.
+                if istiled:
+                    rowlen = tilewidth * shape[-1]
+                    rows = tiledepth * tilelength
+                else:
+                    rowlen = max(runlen, 1)
+                    rows = min(self.rowsperstrip, product(shape) // rowlen)
+                # samples of different sizes are packed into at most 32 bits
+                bits = 32 if isinstance(bitspersample, tuple) else bitspersample
+                maxsize = (rows + 1) * ((rowlen * bits + 7) // 8)
+
+                def decompress(x, func=decompress, maxsize=maxsize):
+                    return func(x, maxsize)
+
             if istiled:
                 writable = None
                 tw, tl, td, pl = 0, 0, 0, 0
@@ -6352,9 +6370,9 @@ class TIFF(object):
                     None: identityfunc,
                     1: identityfunc,
                     5: decode_lzw,
-                    8: zlib.decompress,
+                    8: decode_deflate,
                     32773: decode_packbits,
-                    32946: zlib.decompress,
+                    32946: decode_deflate,
                 }
 
             def __getitem__(self, key):
@@ -6386,8 +6404,16 @@ class TIFF(object):
                             import backports.lzma as lzma  # delayed import
                         except ImportError:
                             raise KeyError
-                    self._decompressors[key] = lzma.decompress
-                    return lzma.decompress
+
+                    def decode_lzma(x, maxsize):
+                        decoder = lzma.LZMADecompressor()
+                        data = decoder.decompress(x, maxsize)
+                        if len(data) < maxsize and not decoder.eof:
+                            raise lzma.LZMAError("incomplete LZMA stream")
+                        return data
+
+                    self._decompressors[key] = decode_lzma
+                    return decode_lzma
 
                 if key == 34926:
                     try:
@@ -8691,11 +8717,21 @@ def decode_packbits(encoded):
     return b"".join(result) if sys.version[0] == "2" else bytes(result)
 
 
+def decode_deflate(encoded, maxsize):
+    """Decompress zlib encoded byte string to at most maxsize bytes."""
+    decoder = zlib.decompressobj()
+    data = decoder.decompress(encoded, maxsize)
+    if len(data) < maxsize and not decoder.eof:
+        raise zlib.error("incomplete deflate stream")
+    return data
+
+
 @_replace_by("_tifffile.decode_lzw")
-def decode_lzw(encoded):
+def decode_lzw(encoded, maxsize=sys.maxsize):
     """Decompress LZW (Lempel-Ziv-Welch) encoded TIFF strip (byte string).
 
     The strip must begin with a CLEAR code and end with an EOI code.
+    Decoding stops after maxsize bytes.
 
     This implementation of the LZW decoding algorithm is described in (1) and
     is not compatible with old style LZW compressed files like quad-lzw.tif.
@@ -8740,6 +8776,7 @@ def decode_lzw(encoded):
 
     code = 0
     oldcode = 0
+    size = 0
     result = []
     result_append = result.append
     while True:
@@ -8756,7 +8793,7 @@ def decode_lzw(encoded):
             bitcount += bitw
             if code == 257:  # EOI
                 break
-            result_append(table[code])
+            decoded = table[code]
         else:
             if code < lentable:
                 decoded = table[code]
@@ -8765,9 +8802,12 @@ def decode_lzw(encoded):
                 newcode = table[oldcode]
                 newcode += newcode[:1]
                 decoded = newcode
-            result_append(decoded)
             table_append(newcode)
             lentable += 1
+        result_append(decoded)
+        size += len(decoded)
+        if size >= maxsize:
+            return b"".join(result)[:maxsize]
         oldcode = code
         if lentable in switchbitch:
             bitw, shr, mask = switchbitch[lentable]
