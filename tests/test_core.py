@@ -1030,6 +1030,23 @@ def test_imopen_extension(image_files):
     assert np.allclose(result, expected)
 
 
+@pytest.mark.parametrize("extension", [".PNG", ".PnG", ".png"])
+def test_explicit_extension_is_case_insensitive(extension):
+    expected = np.arange(27, dtype=np.uint8).reshape(3, 3, 3)
+
+    image_bytes = iio.v3.imwrite("<bytes>", expected, extension=extension)
+    actual = iio.v3.imread(image_bytes, extension=extension)
+
+    np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("extension", [".PCX", ".SPIDER"])
+def test_registered_uppercase_extension_is_kept(extension):
+    # A few legacy formats are registered with an uppercase extension.
+    request = Request("<bytes>", "w?", extension=extension)
+    assert request.extension == extension
+
+
 @pytest.mark.parametrize("invalid_file", [".jpg"], indirect=["invalid_file"])
 def test_imopen_extension_malformatted(invalid_file, test_images):
     with pytest.raises(ValueError):
