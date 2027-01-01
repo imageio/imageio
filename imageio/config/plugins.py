@@ -121,6 +121,12 @@ known_plugins["pyav"] = PluginConfig(
 known_plugins["opencv"] = PluginConfig(
     name="opencv", class_name="OpenCVPlugin", module_name="imageio.plugins.opencv"
 )
+known_plugins["openimageio"] = PluginConfig(
+    name="openimageio",
+    class_name="OpenImageIOPlugin",
+    module_name="imageio.plugins.openimageio",
+    install_name="openimageio",
+)
 known_plugins["tifffile"] = PluginConfig(
     name="tifffile",
     class_name="TifffilePlugin",
