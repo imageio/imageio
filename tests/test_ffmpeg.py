@@ -718,3 +718,14 @@ def test_read_path_with_caret(test_images, tmp_path):
     shutil.copy(test_images / "cockatoo.mp4", tmp_path / "^cockatoo.mp4")
     video = iio3.imopen(tmp_path / "^cockatoo.mp4", "r", plugin="FFMPEG")
     assert video.metadata() is not None
+
+
+def test_v3_improps_batch_length(tmp_path):
+    frames = np.zeros((7, 64, 64, 3), np.uint8)
+    path = tmp_path / "test.mp4"
+    iio3.imwrite(path, frames, plugin="FFMPEG")
+
+    props = iio3.improps(path, plugin="FFMPEG")
+
+    assert props.n_images == 7
+    assert props.shape == (7, 64, 64, 3)

@@ -293,7 +293,13 @@ class LegacyPlugin(PluginV3):
         # for backwards compatibility ... actually reads pixel data :(
         if index is Ellipsis:
             image = self.read(index=0)
-            n_images = self.legacy_get_reader().get_length()
+            reader = self.legacy_get_reader()
+            n_images = reader.get_length()
+            # video readers report an unknown length as inf (not for cameras)
+            is_camera = self._request.filename.startswith("<video")
+            if n_images == float("inf") and not is_camera:
+                if hasattr(reader, "count_frames"):
+                    n_images = reader.count_frames()
             return ImageProperties(
                 shape=(n_images, *image.shape),
                 dtype=image.dtype,
