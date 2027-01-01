@@ -718,3 +718,30 @@ def test_read_path_with_caret(test_images, tmp_path):
     shutil.copy(test_images / "cockatoo.mp4", tmp_path / "^cockatoo.mp4")
     video = iio3.imopen(tmp_path / "^cockatoo.mp4", "r", plugin="FFMPEG")
     assert video.metadata() is not None
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith("win"), reason="dshow enumeration is Windows only"
+)
+def test_webcam_enumeration_does_not_use_a_shell(tmp_path, monkeypatch):
+    # regression test: the ffmpeg path used to end up unquoted in a cmd.exe
+    # command line, so a "&" in it started a second command
+    from imageio.plugins.ffmpeg import FfmpegFormat
+
+    exe_dir = tmp_path / "ffmpeg&payload&dir"
+    exe_dir.mkdir()
+    exe = exe_dir / "ffmpeg.exe"
+    if " " in str(exe):
+        pytest.skip("cmd.exe quotes paths with spaces, so nothing would be injected")
+    shutil.copy(sys.executable, exe)
+
+    marker = tmp_path / "injected"
+    (tmp_path / "payload.bat").write_text('@mkdir "%s"\n' % marker)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setattr(imageio_ffmpeg, "get_ffmpeg_exe", lambda: str(exe))
+
+    reader = FfmpegFormat.Reader.__new__(FfmpegFormat.Reader)
+    with pytest.raises(IndexError):
+        reader._get_cam_inputname(0)
+
+    assert not marker.exists()

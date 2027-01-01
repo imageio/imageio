@@ -221,9 +221,11 @@ class FfmpegFormat(Format):
                     "-i",
                     "dummy",
                 ]
-                # Set `shell=True` in sp.run to prevent popup of a command
-                # line window in frozen applications. Note: this would be a
-                # security vulnerability if user-input goes into the cmd.
+                # `CREATE_NO_WINDOW` prevents the popup of a command line
+                # window in frozen applications. We used to pass `shell=True`
+                # for that, but then the ffmpeg path ends up unquoted in a
+                # cmd.exe command line, so a `&` in it runs the rest of the
+                # path as a separate command.
                 # Note that the ffmpeg process returns with exit code 1 when
                 # using `-list_devices` (or `-list_options`), even if the
                 # command is successful, so we set `check=False` explicitly.
@@ -232,7 +234,7 @@ class FfmpegFormat(Format):
                     stdout=sp.PIPE,
                     stderr=sp.PIPE,
                     encoding="utf-8",
-                    shell=True,
+                    creationflags=sp.CREATE_NO_WINDOW,
                     check=False,
                 )
 
