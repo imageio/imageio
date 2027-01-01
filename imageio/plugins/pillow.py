@@ -366,6 +366,7 @@ class PillowPlugin(PluginV3):
         mode: str = None,
         format: str = None,
         is_batch: bool = None,
+        colors: int = None,
         **kwargs,
     ) -> Optional[bytes]:
         """
@@ -399,6 +400,8 @@ class PillowPlugin(PluginV3):
             provided ``mode`` or ``image.shape``. While the latter often works,
             it may cause problems for small images due to aliasing of spatial
             and color-channel axes.
+        colors : int
+            If set, the image is quantized to this many colors before writing.
         kwargs : ...
             Extra arguments to pass to pillow. If a writer doesn't recognise an
             option, it is silently ignored. The available options are described
@@ -420,6 +423,15 @@ class PillowPlugin(PluginV3):
                 DeprecationWarning,
             )
             kwargs["duration"] = 1000 * 1 / kwargs.get("fps")
+
+        if "bits" in kwargs and colors is not None:
+            raise KeyError("Cannot specify both 'bits' and 'colors'.")
+        elif "bits" in kwargs:
+            warnings.warn(
+                "The use of `bits` is deprecated, use `colors=2**bits` instead. "
+                "Explicit handling of `bits` will be removed in a future version of ImageIO.",
+                DeprecationWarning,
+            )
 
         if isinstance(ndimage, list):
             ndimage = np.stack(ndimage, axis=0)
@@ -467,6 +479,8 @@ class PillowPlugin(PluginV3):
                 pil_frame = Image.fromarray(frame, mode=mode)
             if "bits" in kwargs:
                 pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
+            elif colors is not None:
+                pil_frame = pil_frame.quantize(colors=colors)
             self.images_to_write.append(pil_frame)
 
         if (
