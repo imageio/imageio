@@ -51,7 +51,7 @@ See the [API docs](https://imageio.readthedocs.io/en/stable/reference/index.html
 
 - Simple interface via a concise set of functions
 - Easy to
-  install
+  [install](https://imageio.readthedocs.io/en/stable/user_guide/installation.html)
   using Conda or pip
 - Few core dependencies (only NumPy, Pillow, and Packaging)
 - Pure Python, runs on Python 3.11 through 3.14, and PyPy
@@ -59,7 +59,7 @@ See the [API docs](https://imageio.readthedocs.io/en/stable/reference/index.html
 - More than 295 supported
   [formats](https://imageio.readthedocs.io/en/stable/formats/index.html)
 - Read/Write support for various
-  resources
+  [resources](https://imageio.readthedocs.io/en/stable/user_guide/requests.html)
   (files, URLs, bytes, FileLike objects, ...)
 - High code quality and large test suite including functional, regression, and
   integration tests
