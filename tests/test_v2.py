@@ -86,3 +86,8 @@ def test_kwarg_forwarding(tmp_path):
         assert img.shape == (100, 100)
         assert img.meta["duration"] == 1000
         assert img.meta["loop"] == 0
+
+        frames = list(file)
+        assert len(frames) == 10
+        for index, frame in enumerate(frames):
+            np.testing.assert_array_equal(frame, file.get_data(index))
