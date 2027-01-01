@@ -329,6 +329,7 @@ class PyAVPlugin(PluginV3):
         self._container = None
         self._video_stream = None
         self._video_filter = None
+        self._requested_thread_count = None
 
         if request.mode.io_mode == IOMode.read:
             self._next_idx = 0
@@ -503,13 +504,15 @@ class PyAVPlugin(PluginV3):
         ):
             self._video_stream.thread_type = thread_type
 
-        if (
-            thread_count != 0
-            and thread_count != self._video_stream.codec_context.thread_count
-        ):
-            # in FFMPEG thread_count == 0 means use the default count, which we
-            # change to mean don't change the thread count.
-            self._video_stream.codec_context.thread_count = thread_count
+        if thread_count != 0:
+            # FFmpeg may reduce the effective count when opening the codec.
+            # Repeating the accepted request must not reconfigure an open codec.
+            if thread_count not in (
+                self._video_stream.codec_context.thread_count,
+                self._requested_thread_count,
+            ):
+                self._video_stream.codec_context.thread_count = thread_count
+            self._requested_thread_count = thread_count
 
         if constant_framerate is None:
             # "variable_fps" is now a flag (handle got removed). Full list at
@@ -580,6 +583,7 @@ class PyAVPlugin(PluginV3):
 
         self._video_stream.thread_type = thread_type or "SLICE"
         self._video_stream.codec_context.thread_count = thread_count
+        self._requested_thread_count = thread_count
 
         self.set_video_filter(filter_sequence, filter_graph)
 
