@@ -166,6 +166,7 @@ when saving RGB images.
 """
 
 import logging
+import struct
 import sys
 import threading
 
@@ -262,8 +263,14 @@ class PillowFormat(Format):
         if self.plugin_id in Image.OPEN:
             factory, accept = Image.OPEN[self.plugin_id]
             if accept:
-                if request.firstbytes and accept(request.firstbytes):
-                    return True
+                try:
+                    if request.firstbytes and accept(request.firstbytes):
+                        return True
+                except (IndexError, struct.error):
+                    # Some accept functions assume a prefix of a certain length,
+                    # so a file shorter than that can't be of this format.
+                    # PIL.Image.open guards its accept calls the same way.
+                    return False
 
     def _can_write(self, request):
         Image = self._init_pillow()
