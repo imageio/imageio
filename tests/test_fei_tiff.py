@@ -27,6 +27,10 @@ def test_fei_file_reading(test_images):
 
     assert reader.get_data(0, discard_watermark=False).shape == (1094, 1536)
 
+    image_no_crop = reader.get_data(0, watermark_height=0)
+    assert image_no_crop.shape == (1094, 1536)
+    assert np.array_equal(image_no_crop, image_with_watermark)
+
 
 def test_fei_file_fail(tmp_path):
     normal_tif = tmp_path / "test_tiff.tiff"
