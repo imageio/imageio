@@ -408,6 +408,9 @@ class PillowPlugin(PluginV3):
 
         Notes
         -----
+        When writing frames incrementally, you can reuse the input buffer
+        after each call to ``write``.
+
         When writing batches of very narrow (2-4 pixels wide) gray images set
         the ``mode`` explicitly to avoid the batch being identified as a colored
         image.
@@ -421,9 +424,12 @@ class PillowPlugin(PluginV3):
             )
             kwargs["duration"] = 1000 * 1 / kwargs.get("fps")
 
+        flush_immediately = self._request._uri_type == URI_BYTES
+        copy_if_shared = not flush_immediately
         if isinstance(ndimage, list):
             ndimage = np.stack(ndimage, axis=0)
             is_batch = True
+            copy_if_shared = False  # np.stack already copied the frames.
         else:
             ndimage = np.asarray(ndimage)
 
@@ -467,6 +473,9 @@ class PillowPlugin(PluginV3):
                 pil_frame = Image.fromarray(frame, mode=mode)
             if "bits" in kwargs:
                 pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
+            # Pillow marks images that may share the input buffer as read-only.
+            if copy_if_shared and pil_frame.readonly:
+                pil_frame = pil_frame.copy()
             self.images_to_write.append(pil_frame)
 
         if (
@@ -487,7 +496,7 @@ class PillowPlugin(PluginV3):
 
         # when writing to `bytes` we flush instantly
         result = None
-        if self._request._uri_type == URI_BYTES:
+        if flush_immediately:
             self._flush_writer()
             file = cast(BytesIO, self._request.get_file())
             result = file.getvalue()

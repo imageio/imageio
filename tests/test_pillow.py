@@ -724,6 +724,23 @@ def test_incremental_gif_write(tmp_path):
     assert final_gif.shape == (10, 100, 100, 3)
 
 
+@pytest.mark.parametrize(
+    "shape,dtype", [((5, 7), np.uint8), ((5, 7), np.uint16), ((5, 7, 4), np.uint8)]
+)
+def test_incremental_write_reuses_buffer(shape, dtype):
+    output = io.BytesIO()
+    frame = np.empty(shape, dtype=dtype)
+    values = (1, 2, 3)
+    with iio.imopen(output, "w", plugin="pillow", extension=".tiff") as writer:
+        for value in values:
+            frame.fill(value)
+            writer.write(frame)
+
+    pages = iio.imread(output.getvalue(), plugin="pillow", index=...)
+    expected = [np.full_like(frame, value) for value in values]
+    np.testing.assert_array_equal(pages, expected)
+
+
 def test_format_change_warning(tmp_path):
     img = np.full((100, 100, 3), 42, dtype=np.uint8)
 
