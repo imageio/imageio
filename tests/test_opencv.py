@@ -8,6 +8,26 @@ pytest.importorskip("imageio.plugins.opencv")
 import cv2  # noqa: E402
 
 
+@pytest.mark.parametrize("colorspace", ["BGR", "RGB"])
+def test_single_read_skips_stack(tmp_path, monkeypatch, colorspace):
+    path = tmp_path / "colors.png"
+    bgr = np.arange(60, dtype=np.uint8).reshape(4, 5, 3)
+    assert cv2.imwrite(str(path), bgr)
+    expected = bgr if colorspace == "BGR" else bgr[..., ::-1]
+
+    # Even for a one-page file, an explicit batch must keep its leading axis.
+    batch = iio.imread(path, plugin="opencv", colorspace=colorspace, index=...)
+    np.testing.assert_array_equal(batch, expected[None])
+
+    def unexpected_stack(*args, **kwargs):
+        pytest.fail("Single images should not be copied into a one-image batch")
+
+    monkeypatch.setattr(np, "stack", unexpected_stack)
+    for index in (None, 0):
+        image = iio.imread(path, plugin="opencv", colorspace=colorspace, index=index)
+        np.testing.assert_array_equal(image, expected)
+
+
 def test_basic_reading(test_images, tmp_path):
     img_expected = iio.imread(test_images / "chelsea.png")
     img = iio.imread(test_images / "chelsea.png", plugin="opencv")
