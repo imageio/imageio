@@ -62,6 +62,8 @@ def image_as_uint(im, bitdepth=None):
         raise ValueError("Bitdepth must be either 8 or 16")
     dtype_str1 = str(im.dtype)
     dtype_str2 = out_type.__name__
+    if dtype_str1.startswith("float") and not np.isfinite(im).all():
+        raise ValueError("Image contains non-finite values")
     if (im.dtype == np.uint8 and bitdepth == 8) or (
         im.dtype == np.uint16 and bitdepth == 16
     ):

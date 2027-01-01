@@ -537,6 +537,7 @@ def test_util_image_as_uint():
     raises(ValueError, core.image_as_uint, np.array([0, 1]), bitdepth=13)
     raises(ValueError, core.image_as_uint, np.array([0.0, np.inf], "float32"))
     raises(ValueError, core.image_as_uint, np.array([-np.inf, 0.0], "float32"))
+    raises(ValueError, core.image_as_uint, np.array([0.0, np.nan, 1.0], "float32"))
 
     test_arrays = (  # (input, output bitdepth, expected output)
         # No bitdepth specified, assumed to be 8-bit
