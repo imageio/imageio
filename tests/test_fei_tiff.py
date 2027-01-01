@@ -34,3 +34,18 @@ def test_fei_file_fail(tmp_path):
     bad_reader = imageio.get_reader(normal_tif, format="fei")
     with pytest.raises(ValueError):
         bad_reader._get_meta_data()
+
+
+def test_fei_watermark_height_validation(test_images):
+    fei_filename = test_images / "fei-sem-rbc.tif"
+    reader = imageio.get_reader(fei_filename, format="fei")
+
+    # A height of 0 means there is no watermark to discard, so the
+    # full image (including the usual 70 watermark rows) is returned.
+    assert reader.get_data(0, watermark_height=0).shape == (1094, 1536)
+
+    with pytest.raises(ValueError):
+        reader.get_data(0, watermark_height=-5)
+
+    with pytest.raises(ValueError):
+        reader.get_data(0, watermark_height=10000)

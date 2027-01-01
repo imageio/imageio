@@ -43,7 +43,12 @@ class FEISEMFormat(TiffFormat):
             """
             im, meta = super(FEISEMFormat.Reader, self)._get_data(index)
             if discard_watermark:
-                im = im[:-watermark_height]
+                if not 0 <= watermark_height <= im.shape[0]:
+                    raise ValueError(
+                        "watermark_height must be between 0 and the image height"
+                    )
+                if watermark_height:
+                    im = im[:-watermark_height]
             return im, meta
 
         def _get_meta_data(self, index=None):
