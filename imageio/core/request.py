@@ -252,7 +252,7 @@ class Request(object):
 
         # Set extension
         if extension is not None:
-            if extension[0] != ".":
+            if not extension or extension[0] != ".":
                 raise ValueError(
                     "`extension` should be a file extension starting with a `.`,"
                     f" but is `{extension}`."
@@ -273,7 +273,7 @@ class Request(object):
                 DeprecationWarning,
             )
 
-        if format_hint is not None and format_hint[0] != ".":
+        if format_hint is not None and (not format_hint or format_hint[0] != "."):
             raise ValueError(
                 "`format_hint` should be a file extension starting with a `.`,"
                 f" but is `{format_hint}`."
