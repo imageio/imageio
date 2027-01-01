@@ -181,8 +181,9 @@ def test_reader_and_writer(test_images, tmp_path):
     with raises(IndexError):
         R.get_next_data()
     R.set_image_index(99)
-    with raises(IndexError):
+    with raises(IndexError) as exc:
         R.get_next_data()
+    assert exc.value.args == (3,)
     R.set_image_index(1)
     assert R.get_next_data()[0, 0] == 1
     # Fail
