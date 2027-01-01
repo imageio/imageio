@@ -174,6 +174,13 @@ def test_reader_and_writer(test_images, tmp_path):
     assert R.get_data(0)[0, 0] == 0
     assert R.get_next_data()[0, 0] == 1
     assert R.get_next_data()[0, 0] == 2
+    # Iterating advances the next-image index to the end of the series
+    assert [im[0, 0] for im in R.iter_data()] == [0, 1, 2]
+    with raises(IndexError):
+        R.get_next_data()
+    R.set_image_index(99)
+    with raises(IndexError):
+        R.get_next_data()
     # Fail
     R._failmode = 1
     raises(ValueError, R.get_data, 0)
