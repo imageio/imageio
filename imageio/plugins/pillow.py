@@ -401,8 +401,7 @@ class PillowPlugin(PluginV3):
             it may cause problems for small images due to aliasing of spatial
             and color-channel axes.
         colors : int
-            If None (default), imageio does not quantize by color count.
-            Otherwise, each frame is quantized to this many colors before save.
+            If set, the image is quantized to this many colors before writing.
         kwargs : ...
             Extra arguments to pass to pillow. If a writer doesn't recognise an
             option, it is silently ignored. The available options are described
@@ -415,16 +414,6 @@ class PillowPlugin(PluginV3):
         When writing batches of very narrow (2-4 pixels wide) gray images set
         the ``mode`` explicitly to avoid the batch being identified as a colored
         image.
-
-        If both ``bits`` and ``colors`` are given, a ``KeyError`` is raised.
-        Otherwise, if only ``bits`` is given, the frame is quantized to
-        ``2**bits`` colors. Otherwise, if only ``colors`` is given, the frame
-        is quantized to that many colors.
-
-        Raises
-        ------
-        KeyError
-            If both ``bits`` and ``colors`` are given.
 
         """
         if "fps" in kwargs:
