@@ -612,6 +612,8 @@ def test_properties(image_files: Path):
 def test_metadata(test_images):
     meta = iio.immeta(test_images / "newtonscradle.gif")
     assert "version" in meta and meta["version"] == b"GIF89a"
+    # shape is (height, width), matching the array returned by imread
+    assert meta["shape"] == (150, 200)
 
     with iio.imopen(
         test_images / "newtonscradle.gif", "r", plugin="pillow"
@@ -658,7 +660,7 @@ def test_apng_metadata(tmp_path, test_images):
     iio.imwrite(tmp_path / "test.apng", img)
 
     metadata = iio.immeta(tmp_path / "test.apng")
-    assert metadata["shape"] == (200, 150)
+    assert metadata["shape"] == (150, 200)
     assert metadata["loop"] == 0
 
     # set default index explicitly
