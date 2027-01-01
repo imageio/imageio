@@ -32,6 +32,8 @@ the :func:`.help` function.
 Functions for reading
 ^^^^^^^^^^^^^^^^^^^^^
 
+.. py:currentmodule:: None
+
 .. autosummary::
     :toctree: ../_autosummary/
 
@@ -41,8 +43,12 @@ Functions for reading
     imageio.v2.mvolread
 
 
+.. py:currentmodule:: imageio.v2
+
 Functions for writing
 ^^^^^^^^^^^^^^^^^^^^^
+
+.. py:currentmodule:: None
 
 .. autosummary::
     :toctree: ../_autosummary/
@@ -51,6 +57,8 @@ Functions for writing
     imageio.v2.mimwrite
     imageio.v2.volwrite
     imageio.v2.mvolwrite
+
+.. py:currentmodule:: imageio.v2
 
 More control
 ^^^^^^^^^^^^
