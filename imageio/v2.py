@@ -112,12 +112,15 @@ class LegacyReader:
         self.last_index = 0
         self.closed = False
 
+        # Not all options accepted by read() are supported by iter().
+        self._iter_args = {}
         if (
             type(self.instance).__name__ == "PillowPlugin"
             and kwargs.get("pilmode") is not None
         ):
             kwargs["mode"] = kwargs["pilmode"]
             del kwargs["pilmode"]
+            self._iter_args["mode"] = kwargs["mode"]
 
         self.read_args = kwargs
 
@@ -162,7 +165,7 @@ class LegacyReader:
         return self.instance.metadata(index=index, exclude_applied=False)
 
     def iter_data(self):
-        for idx, img in enumerate(self.instance.iter()):
+        for idx, img in enumerate(self.instance.iter(**self._iter_args)):
             metadata = self.instance.metadata(index=idx, exclude_applied=False)
             yield Array(img, metadata)
 
