@@ -1,26 +1,28 @@
 #!/usr/bin/python3
-import os
+import struct
 import sys
+
 import atheris  # type: ignore
 
-import imageio
+with atheris.instrument_imports():
+    import imageio.v3 as iio
 
 
 def TestOneInput(data):
-    with open("/tmp/img1.file", "wb+") as img1_f:
-        img1_f.write(data)
+    # Inputs shorter than any image header are not useful fuzz cases.
+    if len(data) < 10:
+        return
     try:
-        imageio.imread("/tmp/img1.file")
-    except ValueError:
-        None
-    except RuntimeError:
-        None
-    os.remove("/tmp/img1.file")
+        iio.imread(data)
+    except (ValueError, RuntimeError, struct.error):
+        # Known invalid-input failures from ImageIO and its plugins
+        # (e.g. Pillow raising struct.error on a truncated header).
+        # Unexpected exceptions must escape so Atheris reports them.
+        pass
 
 
 def main():
-    atheris.instrument_all()
-    atheris.Setup(sys.argv, TestOneInput)
+    atheris.Setup(sys.argv, TestOneInput, enable_python_coverage=True)
     atheris.Fuzz()
 
 
