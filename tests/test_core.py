@@ -607,6 +607,17 @@ def test_util_image_as_uint():
         res = core.image_as_uint(tup[0], bitdepth=tup[1])
         assert res[0] == tup[2][0] and res[1] == tup[2][1]
 
+    # Constant images outside the output range are clipped, not wrapped.
+    assert core.image_as_uint(np.full((2, 2), -5.0)).tolist() == [[0, 0], [0, 0]]
+    assert core.image_as_uint(np.full((2, 2), 300)).tolist() == [
+        [255, 255],
+        [255, 255],
+    ]
+    assert core.image_as_uint(np.full((2, 2), 128)).tolist() == [
+        [128, 128],
+        [128, 128],
+    ]
+
 
 def test_util_has_has_module():
     assert not core.has_module("this_module_does_not_exist")
