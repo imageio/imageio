@@ -129,12 +129,12 @@ class OpenCVPlugin(PluginV3):
             out_colorspace = out_colorspace.upper()
             cvt_space = getattr(cv2, f"COLOR_{in_colorspace}2{out_colorspace}")
 
-        if cvt_space is not None:
-            img = np.stack([cv2.cvtColor(x, cvt_space) for x in img])
-        else:
-            img = np.stack(img)
+        if not is_batch:
+            return img[0] if cvt_space is None else cv2.cvtColor(img[0], cvt_space)
 
-        return img if is_batch else img[0]
+        if cvt_space is not None:
+            img = [cv2.cvtColor(x, cvt_space) for x in img]
+        return np.stack(img)
 
     def iter(
         self,
