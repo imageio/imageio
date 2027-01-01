@@ -38,6 +38,30 @@ def test_basic_reading(test_images, tmp_path):
         iio.imread("nonexistant.png", plugin="opencv")
 
 
+@pytest.mark.skipif(
+    not hasattr(cv2, "IMREAD_COLOR_RGB"), reason="Requires OpenCV RGB decoding"
+)
+@pytest.mark.parametrize("extra_flags", [0, cv2.IMREAD_ANYDEPTH])
+def test_rgb_decode_flag(tmp_path, extra_flags):
+    path = tmp_path / "colors.png"
+    rgb = np.array([[[255, 0, 0], [0, 0, 255]]], dtype=np.uint8)
+    iio.imwrite(path, rgb, plugin="pillow")
+    flags = cv2.IMREAD_COLOR_RGB | extra_flags
+
+    result = iio.imread(path, plugin="opencv", flags=flags)
+    np.testing.assert_array_equal(result, rgb)
+    bgr = iio.imread(path, plugin="opencv", flags=flags, colorspace="BGR")
+    np.testing.assert_array_equal(bgr, rgb[..., ::-1])
+
+
+def test_unchanged_three_channels(tmp_path):
+    path = tmp_path / "rgb.png"
+    rgb = np.array([[[12, 34, 56]]], dtype=np.uint8)
+    iio.imwrite(path, rgb, plugin="pillow")
+    result = iio.imread(path, plugin="opencv", flags=cv2.IMREAD_UNCHANGED)
+    np.testing.assert_array_equal(result, rgb)
+
+
 def test_bytes_reading(test_images):
     img_expected = iio.imread(test_images / "chelsea.png")
     encoded_image = (test_images / "chelsea.png").read_bytes()
