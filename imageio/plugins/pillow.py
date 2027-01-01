@@ -428,9 +428,8 @@ class PillowPlugin(PluginV3):
             raise KeyError("Cannot specify both 'bits' and 'colors'.")
         elif "bits" in kwargs:
             warnings.warn(
-                "The keyword `bits` is deprecated. Pass `colors` instead,"
-                " converting with `colors = 2**bits`. `bits` will be removed"
-                " in a future ImageIO version.",
+                "The use of `bits` is deprecated, use `colors=2**bits` instead. "
+                "Explicit handling of `bits` will be removed in a future version of ImageIO.",
                 DeprecationWarning,
             )
 
