@@ -773,6 +773,37 @@ def test_webp_remote():
     assert im.shape == (128, 128, 3)
 
 
+def test_read_from_non_seekable_stream():
+    # regression test for https://github.com/imageio/imageio/issues/1022
+    # Pillow seeks, so non-seekable streams are wrapped like http responses.
+    buffer = io.BytesIO()
+    Image.new("RGB", (20, 10), (255, 0, 0)).save(buffer, format="JPEG")
+
+    class NonSeekableStream(io.RawIOBase):
+        def __init__(self, data):
+            self._data = io.BytesIO(data)
+
+        def readable(self):
+            return True
+
+        def seekable(self):
+            return False
+
+        def readinto(self, b):
+            chunk = self._data.read(len(b))
+            b[: len(chunk)] = chunk
+            return len(chunk)
+
+        def seek(self, *args):
+            raise OSError("not seekable")
+
+        def tell(self):
+            raise OSError("not seekable")
+
+    img = iio.imread(NonSeekableStream(buffer.getvalue()), plugin="pillow")
+    assert img.shape == (10, 20, 3)
+
+
 def test_pillow_readline_on_seekable_stream():
     # this is a regression test for
     # https://github.com/imageio/imageio/issues/1007
