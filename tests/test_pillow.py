@@ -90,12 +90,24 @@ def test_png_quantization(test_images, tmp_path):
 
     im = np.load(test_images / "chelsea.npy")
 
-    iio.imwrite(tmp_path / "1.png", im, plugin="pillow", bits=8)
-    iio.imwrite(tmp_path / "2.png", im, plugin="pillow", bits=2)
+    with pytest.warns(DeprecationWarning):
+        iio.imwrite(tmp_path / "1.png", im, plugin="pillow", bits=8)
+    with pytest.warns(DeprecationWarning):
+        iio.imwrite(tmp_path / "2.png", im, plugin="pillow", bits=2)
 
     size_1 = os.stat(tmp_path / "1.png").st_size
     size_2 = os.stat(tmp_path / "2.png").st_size
     assert size_2 < size_1
+
+    iio.imwrite(tmp_path / "3.png", im, plugin="pillow", colors=256)
+    iio.imwrite(tmp_path / "4.png", im, plugin="pillow", colors=4)
+
+    size_3 = os.stat(tmp_path / "3.png").st_size
+    size_4 = os.stat(tmp_path / "4.png").st_size
+    assert size_4 < size_3
+
+    with pytest.raises(KeyError):
+        iio.imwrite(tmp_path / "5.png", im, plugin="pillow", bits=2, colors=4)
 
 
 def test_png_16bit(test_images, tmp_path):
@@ -569,10 +581,17 @@ def test_boolean_writing(tmp_path):
 def test_quantized_gif(test_images, tmp_path):
     original = iio.imread(test_images / "newtonscradle.gif")
 
-    iio.imwrite(tmp_path / "quantized.gif", original, plugin="pillow", bits=4)
+    with pytest.warns(DeprecationWarning):
+        iio.imwrite(tmp_path / "quantized.gif", original, plugin="pillow", bits=4)
     quantized = iio.imread(tmp_path / "quantized.gif")
 
     for original_frame, quantized_frame in zip(original, quantized):
+        assert len(np.unique(quantized_frame)) <= len(np.unique(original_frame))
+
+    iio.imwrite(tmp_path / "quantized_colors.gif", original, plugin="pillow", colors=16)
+    quantized_colors = iio.imread(tmp_path / "quantized_colors.gif")
+
+    for original_frame, quantized_frame in zip(original, quantized_colors):
         assert len(np.unique(quantized_frame)) <= len(np.unique(original_frame))
 
 

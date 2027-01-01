@@ -366,6 +366,7 @@ class PillowPlugin(PluginV3):
         mode: str = None,
         format: str = None,
         is_batch: bool = None,
+        colors: int = None,
         **kwargs,
     ) -> Optional[bytes]:
         """
@@ -399,14 +400,15 @@ class PillowPlugin(PluginV3):
             provided ``mode`` or ``image.shape``. While the latter often works,
             it may cause problems for small images due to aliasing of spatial
             and color-channel axes.
+        colors : int
+            If None (default), imageio does not quantize by color count.
+            Otherwise, each frame is quantized to this many colors before save.
         kwargs : ...
             Extra arguments to pass to pillow. If a writer doesn't recognise an
             option, it is silently ignored. The available options are described
             in pillow's `image format documentation
             <https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html>`_
-            for each writer. Two kwargs are handled in imageio internally and
-            control palette quantization before save: ``bits`` (quantize to
-            ``2**bits`` colors) and ``colors`` (quantize to that many colors).
+            for each writer.
 
         Notes
         -----
@@ -422,7 +424,7 @@ class PillowPlugin(PluginV3):
         Raises
         ------
         KeyError
-            If both ``bits`` and ``colors`` are passed as kwargs.
+            If both ``bits`` and ``colors`` are given.
 
         """
         if "fps" in kwargs:
@@ -432,6 +434,16 @@ class PillowPlugin(PluginV3):
                 DeprecationWarning,
             )
             kwargs["duration"] = 1000 * 1 / kwargs.get("fps")
+
+        if "bits" in kwargs and colors is not None:
+            raise KeyError("Cannot specify both 'bits' and 'colors'.")
+        elif "bits" in kwargs:
+            warnings.warn(
+                "The keyword `bits` is deprecated. Pass `colors` instead,"
+                " converting with `colors = 2**bits`. `bits` will be removed"
+                " in a future ImageIO version.",
+                DeprecationWarning,
+            )
 
         if isinstance(ndimage, list):
             ndimage = np.stack(ndimage, axis=0)
@@ -477,12 +489,10 @@ class PillowPlugin(PluginV3):
                 pil_frame = Image.fromarray(frame)
             else:
                 pil_frame = Image.fromarray(frame, mode=mode)
-            if "bits" in kwargs and "colors" in kwargs:
-                raise KeyError("Cannot specify both 'bits' and 'colors'.")
-            elif "bits" in kwargs:
+            if "bits" in kwargs:
                 pil_frame = pil_frame.quantize(colors=2 ** kwargs["bits"])
-            elif "colors" in kwargs:
-                pil_frame = pil_frame.quantize(colors=kwargs["colors"])
+            elif colors is not None:
+                pil_frame = pil_frame.quantize(colors=colors)
             self.images_to_write.append(pil_frame)
 
         if (
