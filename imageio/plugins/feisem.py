@@ -16,6 +16,9 @@ discard_watermark : bool
     contain no image data, only a watermark with metadata.
 watermark_height : int
     The height in pixels of the FEI watermark. The default is 70.
+    If 0, no rows are discarded and the full image is returned.
+    Otherwise, this many rows are removed from the bottom when
+    ``discard_watermark`` is True.
 
 See Also
 --------
@@ -42,7 +45,7 @@ class FEISEMFormat(TiffFormat):
             in the metadata.
             """
             im, meta = super(FEISEMFormat.Reader, self)._get_data(index)
-            if discard_watermark:
+            if discard_watermark and watermark_height != 0:
                 im = im[:-watermark_height]
             return im, meta
 
