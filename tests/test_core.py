@@ -6,8 +6,9 @@ import time
 import shutil
 import random
 import tempfile
-import ctypes.util
+import ctypes
 from io import BytesIO
+from unittest.mock import Mock
 from zipfile import ZipFile
 
 import numpy as np
@@ -109,27 +110,27 @@ def test_fetching(tmp_path):
     assert "0 bytes" == core.fetching._sizeof_fmt(0)
 
 
-def test_findlib2():
+def test_load_lib_exact_name(monkeypatch):
+    load = Mock()
+    monkeypatch.setattr(ctypes.LibraryLoader, "LoadLibrary", load)
+
+    library, path = core.load_lib(["example"], [])
+
+    load.assert_called_once_with("example")
+    assert library is load.return_value
+    assert path == "example"
+
+
+def test_findlib2(tmp_path):
     if not sys.platform.startswith("linux"):
         skip("test on linux only")
 
-    # Candidate libs for common freeimage
-    fi_dir = os.path.join(core.appdata_dir("imageio"), "freeimage")
-    if not os.path.isdir(fi_dir):
-        os.mkdir(fi_dir)
-    dirs, paths = core.findlib.generate_candidate_libs(["libfreeimage"], [fi_dir])
-    # assert fi_dir in dirs -> Cannot test: lib may not exist
+    (tmp_path / "notalib.test.so").touch()
 
-    open(os.path.join(fi_dir, "notalib.test.so"), "wb")
-
-    # Loading libs
-    gllib = ctypes.util.find_library("GL")
-    core.load_lib([gllib], [])
-    # Fail
     raises(ValueError, core.load_lib, [], [])  # Nothing given
     raises(ValueError, core.load_lib, ["", None], [])  # Nothing given
     raises(OSError, core.load_lib, ["thislibdoesnotexist_foobar"], [])
-    raises(OSError, core.load_lib, [], ["notalib"], [fi_dir])
+    raises(OSError, core.load_lib, [], ["notalib"], [str(tmp_path)])
 
 
 @pytest.mark.needs_internet
