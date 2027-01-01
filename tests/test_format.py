@@ -55,6 +55,8 @@ class MyFormat(Format):
                 return "not an array", {}
             elif self._stream_mode and self._read_frames >= 5:
                 raise IndexError()  # Mark end of stream
+            elif not self._stream_mode and index not in (0, 1, 2):
+                raise IndexError(index)
             else:
                 self._read_frames += 1
                 return np.ones((10, 10)) * index, self._get_meta_data(index)
@@ -174,6 +176,15 @@ def test_reader_and_writer(test_images, tmp_path):
     assert R.get_data(0)[0, 0] == 0
     assert R.get_next_data()[0, 0] == 1
     assert R.get_next_data()[0, 0] == 2
+    R = F.get_reader(Request(filename1, "ri"))
+    assert [im[0, 0] for im in R.iter_data()] == [0, 1, 2]
+    with raises(IndexError):
+        R.get_next_data()
+    R.set_image_index(99)
+    with raises(IndexError):
+        R.get_next_data()
+    R.set_image_index(1)
+    assert R.get_next_data()[0, 0] == 1
     # Fail
     R._failmode = 1
     raises(ValueError, R.get_data, 0)
