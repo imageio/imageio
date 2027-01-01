@@ -98,6 +98,14 @@ def test_metadata(test_images: Path):
         assert meta["key_frame"] is False
 
 
+def test_metadata_side_data(test_images: Path):
+    # x264 stores its settings as side data on the first frame
+    meta = iio.immeta(test_images / "cockatoo.mp4", plugin="pyav", index=0)
+
+    assert meta["key_frame"] is True
+    assert b"x264" in meta["SEI_UNREGISTERED"]
+
+
 def test_properties(test_images: Path):
     with iio.imopen(str(test_images / "cockatoo.mp4"), "r", plugin="pyav") as plugin:
         with pytest.raises(IOError):

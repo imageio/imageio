@@ -810,10 +810,12 @@ class PyAVPlugin(PluginV3):
             }
         )
 
-        # side data
-        metadata.update(
-            {item.type.name: bytes(item) for item in desired_frame.side_data}
-        )
+        # side data (accessed by position, because iterating over the container
+        # yields items in PyAV < 19 and keys in PyAV >= 19)
+        side_data = desired_frame.side_data
+        for idx in range(len(side_data)):
+            item = side_data[idx]
+            metadata[item.type.name] = bytes(item)
 
         return metadata
 
