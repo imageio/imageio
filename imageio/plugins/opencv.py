@@ -118,7 +118,11 @@ class OpenCVPlugin(PluginV3):
             in_colorspace = "BGRA"
             out_colorspace = colorspace or "RGBA"
         else:
-            in_colorspace = "BGR"
+            # IMREAD_UNCHANGED is -1, so it matches every flag in a bitwise test.
+            rgb = flags != cv2.IMREAD_UNCHANGED and flags & getattr(
+                cv2, "IMREAD_COLOR_RGB", 0
+            )
+            in_colorspace = "RGB" if rgb else "BGR"
             out_colorspace = colorspace or "RGB"
 
         if isinstance(colorspace, int):
