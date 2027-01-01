@@ -92,8 +92,7 @@ class SWFFormat(Format):
                 pass  # OK
             elif tmp == "CWS":
                 # Compressed, we need to decompress
-                bb = self._fp.read()
-                bb = bb[:8] + zlib.decompress(bb[8:])
+                bb = _swf.decompress_cws(self._fp.read())
                 # Wrap up in a file object
                 self._fp = BytesIO(bb)
             else:
@@ -128,9 +127,17 @@ class SWFFormat(Format):
                     while True:
                         isimage, sze, T, L1 = self._read_one_tag()
                         loc = self._fp.tell()
+                        self._fp.seek(0, os.SEEK_END)
+                        end = self._fp.tell()
+                        self._fp.seek(loc)
+                        if loc + sze > end:
+                            raise RuntimeError("Truncated SWF tag")
                         if isimage:
                             # Still need to check if the format is right
-                            format = ord(self._fp_read(3)[2:])
+                            prefix = self._fp_read(3)
+                            if len(prefix) < 3:
+                                raise RuntimeError("Truncated SWF image tag")
+                            format = ord(prefix[2:])
                             if format == 5:  # RGB or RGBA lossless
                                 self._imlocs.append((loc, sze, T, L1))
                         self._fp.seek(loc + sze)  # Skip over tag
@@ -185,9 +192,17 @@ class SWFFormat(Format):
             """
 
             # Get head
-            head = self._fp_read(6)
+            head = self._fp_read(2)
             if not head:  # pragma: no cover
                 raise IndexError("Reached end of swf movie")
+            if len(head) < 2:
+                raise RuntimeError("Truncated SWF tag header")
+
+            if (head[0] & 0x3F) == 0x3F:
+                extra = self._fp_read(4)
+                if len(extra) < 4:
+                    raise RuntimeError("Truncated SWF tag header")
+                head += extra
 
             # Determine type and length
             T, L1, L2 = _swf.get_type_and_len(head)
@@ -196,7 +211,7 @@ class SWFFormat(Format):
 
             # Read data
             isimage = False
-            sze = L2 - 6
+            sze = L1
             # bb = self._fp_read(L2 - 6)
 
             # Parse tag
@@ -251,7 +266,6 @@ class SWFFormat(Format):
                 self._fp = self._fp_real
                 self._fp.write(bb[:8])
                 self._fp.write(zlib.compress(bb[8:]))
-                sze = self._fp.tell()  # renew sze value
             # set size
             self._fp.seek(4)
             self._fp.write(_swf.int2uint32(sze))
