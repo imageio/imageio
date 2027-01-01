@@ -224,6 +224,9 @@ class TifffilePlugin(PluginV3):
         - channel-first arrays (shape ``(3, ...)`` or ``(4, ...)`` on the
           third-to-last axis): ``photometric="rgb"`` and
           ``planarconfig="separate"``
+
+        When ``photometric`` is set, tifffile determines the layout from that
+        value and any ``planarconfig`` supplied by the caller.
         """
 
         if not is_batch:
@@ -234,7 +237,11 @@ class TifffilePlugin(PluginV3):
             arr = np.asarray(image)
             if arr.ndim >= 3 and arr.shape[-1] in (3, 4):
                 write_kwargs.setdefault("photometric", "rgb")
-            elif arr.ndim >= 3 and arr.shape[-3] in (3, 4):
+            elif (
+                arr.ndim >= 3
+                and arr.shape[-3] in (3, 4)
+                and write_kwargs.get("photometric") is None
+            ):
                 write_kwargs.setdefault("photometric", "rgb")
                 write_kwargs.setdefault("planarconfig", "separate")
             self._fh.write(image, **write_kwargs)
