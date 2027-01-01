@@ -497,11 +497,12 @@ class PyAVPlugin(PluginV3):
 
             return frames
 
+        codec_context = self._video_stream.codec_context
         if thread_type is not None and not (
-            self._video_stream.thread_type == thread_type
-            or self._video_stream.thread_type.name == thread_type
+            codec_context.thread_type == thread_type
+            or codec_context.thread_type.name == thread_type
         ):
-            self._video_stream.thread_type = thread_type
+            codec_context.thread_type = thread_type
 
         if (
             thread_count != 0
@@ -578,7 +579,7 @@ class PyAVPlugin(PluginV3):
 
         """
 
-        self._video_stream.thread_type = thread_type or "SLICE"
+        self._video_stream.codec_context.thread_type = thread_type or "SLICE"
         self._video_stream.codec_context.thread_count = thread_count
 
         self.set_video_filter(filter_sequence, filter_graph)
@@ -774,8 +775,8 @@ class PyAVPlugin(PluginV3):
             metadata.update(
                 {
                     "video_format": self._video_stream.codec_context.pix_fmt,
-                    "codec": self._video_stream.codec.name,
-                    "long_codec": self._video_stream.codec.long_name,
+                    "codec": self._video_stream.codec_context.codec.name,
+                    "long_codec": self._video_stream.codec_context.codec.long_name,
                     "profile": self._video_stream.profile,
                     "fps": float(self._video_stream.guessed_rate),
                 }
@@ -903,9 +904,9 @@ class PyAVPlugin(PluginV3):
         stream = self._container.add_stream(codec, fps)
         stream.time_base = Fraction(1 / fps).limit_denominator(int(2**16 - 1))
         if pixel_format is not None:
-            stream.pix_fmt = pixel_format
+            stream.codec_context.pix_fmt = pixel_format
         if max_keyframe_interval is not None:
-            stream.gop_size = max_keyframe_interval
+            stream.codec_context.gop_size = max_keyframe_interval
         if force_keyframes is not None:
             if force_keyframes:
                 stream.codec_context.flags |= Flags.closed_gop
@@ -992,8 +993,8 @@ class PyAVPlugin(PluginV3):
             # the size comes from the frame that reaches the encoder, a filter
             # may have rescaled it. the first encode opens the codec, and after
             # that av refuses to change the size
-            stream.width = av_frame.width
-            stream.height = av_frame.height
+            stream.codec_context.width = av_frame.width
+            stream.codec_context.height = av_frame.height
 
         for packet in stream.encode(av_frame):
             self._container.mux(packet)
@@ -1251,8 +1252,8 @@ class PyAVPlugin(PluginV3):
             # flush encoder
             for av_frame in self._video_filter:
                 if not stream.codec_context.is_open:
-                    stream.width = av_frame.width
-                    stream.height = av_frame.height
+                    stream.codec_context.width = av_frame.width
+                    stream.codec_context.height = av_frame.height
                 for packet in stream.encode(av_frame):
                     self._container.mux(packet)
             self._video_filter = None

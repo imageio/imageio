@@ -442,6 +442,19 @@ def test_sequential_reading(test_images):
     assert np.allclose(actual_imgs, expected_imgs)
 
 
+def test_thread_type_no_deprecation_warning(test_images):
+    # PyAV 19.1 deprecates setting codec attributes (e.g. thread_type) on the
+    # stream; they must be set on the stream's codec_context instead.
+    img_path = test_images / "cockatoo.mp4"
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        with iio.imopen(img_path, "r", plugin="pyav") as file:
+            next(file.iter())
+        with iio.imopen(img_path, "r", plugin="pyav") as file:
+            file.read(index=5, thread_type="FRAME")
+
+
 @pytest.mark.skip(
     reason="PyAV no longer supports DASH natively. This needs separate investigation."
 )
