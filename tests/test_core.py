@@ -178,6 +178,8 @@ def test_request(test_images, tmp_userdir):
     raises(ValueError, Request, "/some/file", "")  # mode must be len 2
     raises(ValueError, Request, "/some/file", "rii")  # mode must be len 2
     raises(ValueError, Request, "/some/file", "xi")  # mode[0] must be in rw
+    raises(ValueError, Request, b"x", "r", extension="")  # empty extension
+    raises(ValueError, Request, b"x", "r", extension="png")  # needs leading dot
     #
     raises(IOError, Request, ["invalid", "uri"] * 10, "ri")  # invalid uri
     raises(IOError, Request, 4, "ri")  # invalid uri
