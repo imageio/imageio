@@ -454,7 +454,7 @@ class Format(object):
             """
             self._checkClosed()
             n = self.get_length()
-            self._BaseReaderWriter_last_index = min(max(index - 1, -1), n)
+            self._BaseReaderWriter_last_index = min(max(index - 1, -1), n - 1)
 
         def get_meta_data(self, index=None):
             """get_meta_data(index=None)
@@ -497,6 +497,7 @@ class Format(object):
                     if n == float("inf"):
                         return
                     raise
+                self._BaseReaderWriter_last_index = i
                 yield Array(im, meta)
                 i += 1
 
