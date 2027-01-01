@@ -410,7 +410,13 @@ class FfmpegFormat(Format):
             elif index >= self._nframes:
                 raise IndexError("Reached end of video")
             else:
-                if (index < self._pos) or (index > self._pos + 100):
+                # Seeking does not give the same frames as sequential reading
+                # if ffmpeg resamples to a requested fps, so decode instead.
+                resampled = self.request.kwargs.get("fps") and not self.request._video
+                if resampled and index < self._pos:
+                    self._initialize()
+                    self._pos = -1
+                if not resampled and (index < self._pos or index > self._pos + 100):
                     self._initialize(index)
                 else:
                     self._skip_frames(index - self._pos - 1)
