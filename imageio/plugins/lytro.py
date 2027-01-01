@@ -376,7 +376,12 @@ class LytroLfrFormat(LytroFormat):
             sha1 = None
 
             # Read size
-            size = struct.unpack(">i", self._file.read(SIZE_LENGTH))[0]
+            size_bytes = self._file.read(SIZE_LENGTH)
+            if len(size_bytes) != SIZE_LENGTH:
+                raise RuntimeError("The LFR chunk size is invalid.")
+            size = struct.unpack(">i", size_bytes)[0]
+            if size <= 0:
+                raise RuntimeError("The LFR chunk size is invalid.")
             if size > 0:
                 # Read sha1
                 sha1 = str(self._file.read(SHA1_LENGTH).decode("ASCII"))
@@ -671,7 +676,12 @@ class LytroLfpFormat(LytroFormat):
             sha1 = None
 
             # Read size
-            size = struct.unpack(">i", self._file.read(SIZE_LENGTH))[0]
+            size_bytes = self._file.read(SIZE_LENGTH)
+            if len(size_bytes) != SIZE_LENGTH:
+                raise RuntimeError("The LFP chunk size is invalid.")
+            size = struct.unpack(">i", size_bytes)[0]
+            if size <= 0:
+                raise RuntimeError("The LFP chunk size is invalid.")
             if size > 0:
                 # Read sha1
                 sha1 = str(self._file.read(SHA1_LENGTH).decode("ASCII"))
