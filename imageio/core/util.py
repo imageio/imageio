@@ -95,7 +95,10 @@ def image_as_uint(im, bitdepth=None):
         if not np.isfinite(ma):
             raise ValueError("Maximum image value is not finite")
         if ma == mi:
-            return im.astype(out_type)
+            # A constant image cannot be scaled by its range. Clip it to
+            # the output range instead of letting astype wrap values that
+            # fall outside it (for example -5.0 becoming 251 as uint8).
+            return np.clip(im, 0, np.power(2.0, bitdepth) - 1).astype(out_type)
         _precision_warn(dtype_str1, dtype_str2, "Range [{}, {}].".format(mi, ma))
         # Now make float copy before we scale
         im = im.astype("float64")
