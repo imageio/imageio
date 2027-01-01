@@ -623,8 +623,21 @@ def test_metadata(test_images):
 
     meta_all = iio.immeta(test_images / "newtonscradle.gif", exclude_applied=False)
     palette = meta_all["palette"]
-    assert palette.shape == (102, 3)
+    assert palette.shape == (128, 3)  # Includes repeated entries in the GIF color table
     assert np.issubdtype(palette.dtype, np.number)
+
+
+@pytest.mark.parametrize("extension", [".png", ".bmp", ".gif"])
+def test_palette_preserves_repeated_colors(tmp_path, extension):
+    path = tmp_path / ("indexed" + extension)
+    image = Image.new("P", (3, 1))
+    image.putpalette([10, 20, 30, 10, 20, 30, 40, 50, 60])
+    image.putdata([0, 1, 2])
+    image.save(path)
+
+    indices = iio.imread(path, plugin="pillow", mode="P", index=0)
+    palette = iio.immeta(path, plugin="pillow", exclude_applied=False)["palette"]
+    np.testing.assert_array_equal(palette[indices], np.asarray(image.convert("RGB")))
 
 
 def test_apng_reading(tmp_path, test_images):
