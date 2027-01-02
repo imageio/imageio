@@ -593,8 +593,9 @@ class Request(object):
                 )
             self._filename_local = None
 
-        # Detach so gc can clean even if a reference of self lingers
-        self._bytes = None
+        # Note: keep self._bytes so that get_file() can recreate the
+        # BytesIO if the same request is read again (e.g. a legacy
+        # plugin reading several images from one bytes resource).
 
     def get_result(self):
         """For internal use. In some situations a write action can have
