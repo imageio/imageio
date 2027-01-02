@@ -1,4 +1,5 @@
 import imageio as iio
+import numpy as np
 import pytest
 
 
@@ -51,3 +52,20 @@ def test_properties(test_images):
     assert p.shape == (150, 200, 4)
     assert p.n_images is None
     assert not p.is_batch
+
+
+def test_properties_and_repeated_read_from_bytes():
+    # Regression test: reading a legacy-plugin resource from bytes used
+    # to discard the bytes after the first read, so a second read (as
+    # done by improps with index=...) failed with EOFError.
+    frames = [np.full((2, 2), i, dtype=np.uint8) for i in range(3)]
+    data = iio.v3.imwrite("<bytes>", frames, extension=".npz")
+
+    props = iio.v3.improps(data, extension=".npz", index=...)
+    assert props.shape == (3, 2, 2)
+    assert props.n_images == 3
+    assert props.is_batch
+
+    with iio.v3.imopen(data, "r", extension=".npz") as resource:
+        assert resource.read(index=0)[0, 0] == 0
+        assert resource.read(index=1)[0, 0] == 1
