@@ -699,7 +699,13 @@ class DicomSeries(object):
         # Fill volume
         self._progressIndicator.start("loading data", "", len(self))
         for z in range(1, len(self)):
-            vol[z] = self[z].get_numpy_array()
+            slice_array = self[z].get_numpy_array()
+            # A later slice may need a wider or signed dtype than the
+            # first (e.g. after rescale); widen instead of wrapping.
+            vol = vol.astype(
+                np.promote_types(vol.dtype, slice_array.dtype), copy=False
+            )
+            vol[z] = slice_array
             self._progressIndicator.set_progress(z + 1)
         self._progressIndicator.finish()
 

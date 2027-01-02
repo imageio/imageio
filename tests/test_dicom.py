@@ -318,3 +318,38 @@ def test_long_form_vr_before_pixel_data(vr):
     assert reader.info["Rows"] == 2
     assert reader.info["Columns"] == 3
     assert reader.get_numpy_array().tolist() == [[1, 2, 3], [4, 5, 6]]
+
+
+def test_series_volume_promotes_slice_dtype():
+    # Regression test: DicomSeries.get_numpy_array allocated the volume
+    # with the first slice's dtype, so a later slice needing a wider or
+    # signed dtype (e.g. negative values after rescale) wrapped when
+    # assigned into it.
+    from imageio.plugins._dicom import DicomSeries
+
+    class _Progress:
+        def start(self, *args):
+            pass
+
+        def set_progress(self, *args):
+            pass
+
+        def finish(self):
+            pass
+
+    class _Entry:
+        def __init__(self, array):
+            self._array = array
+
+        def get_numpy_array(self):
+            return self._array
+
+    series = DicomSeries("test", _Progress())
+    series._entries = [
+        _Entry(np.array([[0, 100]], dtype=np.uint16)),
+        _Entry(np.array([[-5, 200]], dtype=np.int16)),
+    ]
+    series._info = {"shape": (2, 1, 2)}
+    vol = series.get_numpy_array()
+    assert vol.dtype == np.int32
+    assert vol.tolist() == [[[0, 100]], [[-5, 200]]]
