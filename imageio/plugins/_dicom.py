@@ -232,7 +232,23 @@ class SimpleDicomReader(object):
             vl = self._unpack("I", f.read(4))
         else:
             vr = f.read(2)
-            if vr in (b"OB", b"OW", b"SQ", b"UN"):
+            # VRs with a 32-bit value length (DICOM PS3.5, Table 7.1-1):
+            # two reserved bytes follow the VR, then a 4-byte length.
+            if vr in (
+                b"OB",
+                b"OD",
+                b"OF",
+                b"OL",
+                b"OV",
+                b"OW",
+                b"SQ",
+                b"SV",
+                b"UC",
+                b"UN",
+                b"UR",
+                b"UT",
+                b"UV",
+            ):
                 reserved = f.read(2)  # noqa
                 vl = self._unpack("I", f.read(4))
             else:
@@ -527,35 +543,31 @@ class SimpleDicomReader(object):
                 pass
             elif needFloats:
                 data = data.astype(np.float32)
-            else:
-                # Determine required range
-                minReq, maxReq = data.min().item(), data.max().item()
-                minReq = min([minReq, minReq * slope + offset, maxReq * slope + offset])
-                maxReq = max([maxReq, minReq * slope + offset, maxReq * slope + offset])
+            elif data.size:
+                # The cast below happens before the arithmetic, so the
+                # chosen dtype must hold both the stored values and the
+                # rescaled values; otherwise values wrap silently (e.g.
+                # an identity rescale turned uint8 200 into int8 -56).
+                data_min, data_max = data.min().item(), data.max().item()
+                out_min = data_min * slope + offset
+                out_max = data_max * slope + offset
+                min_req = min(data_min, out_min, out_max)
+                max_req = max(data_max, out_min, out_max)
 
-                # Determine required datatype from that
-                dtype = None
-                if minReq < 0:
-                    # Signed integer type
-                    maxReq = max([-minReq, maxReq])
-                    if maxReq < 2**7:
-                        dtype = np.int8
-                    elif maxReq < 2**15:
-                        dtype = np.int16
-                    elif maxReq < 2**31:
-                        dtype = np.int32
-                    else:
-                        dtype = np.float32
-                else:
-                    # Unsigned integer type
-                    if maxReq < 2**8:
-                        dtype = np.int8
-                    elif maxReq < 2**16:
-                        dtype = np.int16
-                    elif maxReq < 2**32:
-                        dtype = np.int32
-                    else:
-                        dtype = np.float32
+                # Smallest integer dtype that holds the full range
+                dtype = np.float64
+                # In-place ops with a negative slope/offset also need
+                # a signed dtype, even if every value stays >= 0.
+                candidates = (
+                    (np.int8, np.int16, np.int32, np.int64)
+                    if min_req < 0 or slope < 0 or offset < 0
+                    else (np.uint8, np.uint16, np.uint32, np.uint64)
+                )
+                for candidate in candidates:
+                    info = np.iinfo(candidate)
+                    if info.min <= min_req and max_req <= info.max:
+                        dtype = candidate
+                        break
                 # Change datatype
                 if dtype != data.dtype:
                     data = data.astype(dtype)
