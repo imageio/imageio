@@ -1,6 +1,8 @@
 """Test imageio core functionality."""
 
+import hashlib
 import os
+import re
 import sys
 import time
 import shutil
@@ -8,6 +10,7 @@ import random
 import tempfile
 import ctypes.util
 from io import BytesIO
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import numpy as np
@@ -24,6 +27,7 @@ from imageio.core import Request
 from imageio.core import IS_PYPY, get_remote_file
 from imageio.core.request import Mode, InitializationError
 from imageio.config.plugins import PluginConfig
+from imageio.plugins._freeimage import FNAME_PER_PLATFORM
 
 from conftest import deprecated_test
 
@@ -47,6 +51,102 @@ class BrokenDummyPlugin:
         """Breaks during initialization"""
 
         raise ValueError("Something went wrong.")
+
+
+def test_fetching_freeimage_hashes():
+    hashes = core.fetching._FREEIMAGE_SHA256
+    assert set(hashes) == set(FNAME_PER_PLATFORM.values())
+    for digest in hashes.values():
+        assert re.fullmatch("[0-9a-f]{64}", digest)
+
+
+@pytest.fixture
+def download_urls(monkeypatch):
+    urls = []
+
+    def urlopen(url, timeout):
+        urls.append(url)
+        response = BytesIO(b"download")
+        response.headers = {"Content-Length": str(response.getbuffer().nbytes)}
+        return response
+
+    monkeypatch.setattr(core.fetching, "urlopen", urlopen)
+    monkeypatch.setattr(core.fetching, "resource_dirs", list)
+    monkeypatch.delenv("IMAGEIO_NO_INTERNET", raising=False)
+    return urls
+
+
+def test_fetching_freeimage(tmp_path, monkeypatch, download_urls):
+    name = FNAME_PER_PLATFORM["win64"]
+    digest = hashlib.sha256(b"download").hexdigest()
+    monkeypatch.setitem(core.fetching._FREEIMAGE_SHA256, name, digest)
+
+    path = Path(get_remote_file("freeimage/" + name, tmp_path))
+    assert path.read_bytes() == b"download"
+    assert not list(path.parent.glob("*.part"))
+    assert download_urls == [
+        "https://raw.githubusercontent.com/imageio/imageio-binaries/"
+        f"f8f64710ea88e7e4a352c0f7d8c0deac9f5fd685/freeimage/{name}"
+    ]
+
+    # Users may supply their own cached library.
+    path.write_bytes(b"custom")
+    assert get_remote_file("freeimage/" + name, tmp_path) == str(path)
+    assert path.read_bytes() == b"custom"
+    assert len(download_urls) == 1
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_fetching_freeimage_mismatch(tmp_path, monkeypatch, download_urls, cached):
+    name = FNAME_PER_PLATFORM["win64"]
+    expected = hashlib.sha256(b"good").hexdigest()
+    monkeypatch.setitem(core.fetching._FREEIMAGE_SHA256, name, expected)
+    monkeypatch.setenv("CI", "1")  # Exercise the outer retry loop too.
+    path = tmp_path / "freeimage" / name
+    if cached:
+        path.parent.mkdir()
+        path.write_bytes(b"good")
+
+    with pytest.raises(ValueError, match="SHA-256 mismatch") as exc:
+        get_remote_file("freeimage/" + name, tmp_path, force_download=cached)
+
+    assert name in str(exc.value)
+    assert expected in str(exc.value)
+    assert hashlib.sha256(b"download").hexdigest() in str(exc.value)
+    assert len(download_urls) == 1
+    assert not list(path.parent.glob("*.part"))
+    if cached:
+        assert path.read_bytes() == b"good"
+    else:
+        assert not path.exists()
+
+
+def test_fetching_freeimage_cleanup_error(download_urls):
+    # Simulate a failed deletion without leaving a partial download on disk.
+    part = BytesIO()
+    part.name = "download.part"
+    name = FNAME_PER_PLATFORM["win64"]
+    with (
+        patch.object(core.fetching, "open", return_value=part, create=True),
+        patch.object(os, "remove", side_effect=PermissionError) as remove,
+        pytest.raises(ValueError, match="SHA-256 mismatch"),
+    ):
+        core.fetching._fetch_file(
+            f"https://example.org/{name}",
+            name,
+            expected_sha256=core.fetching._FREEIMAGE_SHA256[name],
+        )
+
+    remove.assert_called_once_with(part.name)
+    assert len(download_urls) == 1
+
+
+def test_fetching_example_image(tmp_path, download_urls):
+    path = get_remote_file("images/chelsea.png", tmp_path, True)
+    assert Path(path).read_bytes() == b"download"
+    assert download_urls == [
+        "https://github.com/imageio/imageio-binaries/raw/master/images/chelsea.png"
+    ]
 
 
 @pytest.mark.needs_internet
